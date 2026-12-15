@@ -1,0 +1,95 @@
+import { differences, priorValues } from '../projects/comparison.js';
+import { activeLine, sameInput, snapshot } from '../projects/workspace.js';
+import { number } from './format.js';
+import { describe } from './diagnostics.js';
+import { pressureUnits as units } from '../reports/labels.js';
+
+const byId = id => document.getElementById(id);
+const size = id => id ? id.replace('x', ' × ').replaceAll('.', ',') + ' мм' : 'без выбора';
+
+function summaryLabel(summary) {
+  const item = priorValues(summary);
+  const velocity = item.velocityMS === null ? '' : ' · ' + number(item.velocityMS, 3) + ' м/с';
+  return size(item.pipeId) + velocity + (item.velocityAccepted ? '' : ' · нет подтверждения по скорости');
+}
+
+export function renderLibrary(project, open, remove) {
+  const term = byId('librarySearch').value.toLocaleLowerCase('ru').trim();
+  const lines = project.pipelines.filter(({ calculation: { values } }) =>
+    (values.pipeSystem + ' ' + values.name).toLocaleLowerCase('ru').includes(term));
+  lines.sort((a, b) => {
+    const x = a.calculation.values;
+    const y = b.calculation.values;
+    return x.pipeSystem.localeCompare(y.pipeSystem, 'ru') || x.name.localeCompare(y.name, 'ru');
+  });
+  const list = byId('libraryList');
+  byId('libraryCount').textContent = lines.length + ' из ' + project.pipelines.length;
+  list.replaceChildren();
+  if (!lines.length) list.textContent = term ? 'Линии не найдены.' : 'Сохраните линию, чтобы добавить её в реестр.';
+  for (const line of lines) {
+    const { values } = line.calculation;
+    const row = document.createElement('article');
+    row.classList.toggle('active', line.id === project.activePipeId);
+    const button = document.createElement('button');
+    button.className = 'open-line';
+    button.textContent = [values.pipeSystem, values.name || 'Без названия'].filter(Boolean).join(' / ');
+    button.onclick = () => open(line);
+    const info = document.createElement('div');
+    const saved = priorValues(line.summary);
+    const prefix = line.summary.legacy ? 'Архив «Контура»' : 'Сохранено';
+    info.textContent = [
+      prefix, number(saved.temperatureC, 1) + ' °C', values.pressure + ' ' + units[values.unit] + ' изб.',
+      number(saved.flowTH) + ' т/ч', summaryLabel(line.summary),
+    ].join(' · ');
+    const warnings = document.createElement('p');
+    warnings.className = 'caution';
+    warnings.textContent = saved.warnings.map(code => describe({ code })).join(' ');
+    info.append(warnings);
+    const del = document.createElement('button');
+    del.className = 'remove';
+    del.textContent = 'Удалить';
+    del.setAttribute('aria-label', 'Удалить линию ' + values.name);
+    del.onclick = () => remove(line);
+    row.append(button, info, del);
+    list.append(row);
+  }
+}
+
+function versionLabel(summary) {
+  if (summary.legacy) return 'Версии расчёта в архиве не указаны.';
+  return 'Методика ' + summary.methodVersion + ', свойства ' + summary.thermoVersion
+    + ', каталог ' + summary.catalogVersion + ', API ' + summary.apiVersion + '.';
+}
+
+export function compareSaved(project, result) {
+  const line = activeLine(project);
+  const { original, manualPipeId } = project.draft;
+  const messages = [];
+  if (original) {
+    messages.push('Исходный расчёт «Контур» v' + original.version + ' · набор ' + original.inputs.catalog
+      + ' · ручной выбор ' + size(original.manualChoice) + '.');
+    if (original.inputs.pressureType === 'absolute') {
+      messages.push('Исходное абсолютное давление ' + original.inputs.pressure + ' '
+        + units[original.inputs.unit] + ' переведено в избыточное для формы.');
+    }
+    if (original.version === 1 || original.custom.length) {
+      messages.push('Исторические размеры сохранены в архиве. Пересчёт использует действующий сортамент.');
+    }
+  }
+  const changed = line && result ? differences(line, result) : [];
+  const mismatch = changed.length > 0 && sameInput(line.calculation, project.draft);
+  if (line && (line.summary.legacy || changed.length)) {
+    messages.push('Сводка реестра · ' + summaryLabel(line.summary) + '.');
+    if (changed.length) {
+      messages.push(versionLabel(line.summary), 'Отличия от пересчёта — ' + changed.join(', ') + '.');
+    }
+  }
+  const missing = Boolean(manualPipeId && result?.selectionMode === 'automatic');
+  if (missing) messages.push('Прежний размер ' + size(manualPipeId) + ' отсутствует. Замена требует подтверждения.');
+  if (messages.length && result) {
+    const current = snapshot(result);
+    messages.push('Текущий пересчёт · ' + summaryLabel(current) + '.');
+    if (changed.length) messages.push(versionLabel(current));
+  }
+  return { missing, mismatch, messages };
+}

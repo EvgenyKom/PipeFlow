@@ -1,0 +1,14 @@
+{
+  "source": "Пересчёт единиц и уравнение неразрывности для заданного удельного объёма. Вывод приведён в docs/validation.md.",
+  "pressure": [
+    {"value":1, "unit":"bar", "expectedPa":100000},
+    {"value":1, "unit":"kgf", "expectedPa":98066.5},
+    {"value":1, "unit":"mpa", "expectedPa":1000000},
+    {"value":1, "unit":"kpa", "expectedPa":1000}
+  ],
+  "flow": {
+    "massFlowTH":36, "specificVolumeM3Kg":0.001,
+    "outerMm":110, "wallMm":5, "expectedInnerMm":100,
+    "expectedVolumeFlowM3S":0.01, "expectedVelocityMS":1.2732395447351628
+  }
+}

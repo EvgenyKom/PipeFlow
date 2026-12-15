@@ -1,0 +1,77 @@
+{
+  "application": "kontur-workspace",
+  "version": 3,
+  "activeProjectId": "project-01",
+  "projects": [
+    {
+      "id": "project-01",
+      "name": "Контрольный проект",
+      "object": "Стенд",
+      "comment": "Синтетические данные",
+      "updatedAt": "2026-12-14T00:00:00.000Z",
+      "pipelines": [
+        {
+          "id": "line-01",
+          "updatedAt": "2026-12-14T00:00:00.000Z",
+          "project": {
+            "application": "kontur",
+            "version": 2,
+            "inputs": {
+              "name": "Обратная сетевая вода",
+              "purpose": "netPressure",
+              "mode": "pt",
+              "temp": "70",
+              "pressure": "4",
+              "unit": "kgf",
+              "atm": "101.325",
+              "flow": "1300",
+              "vmin": "2",
+              "vmax": "3",
+              "catalog": "all"
+            },
+            "custom": [],
+            "manualChoice": "426x9",
+            "atmLocked": true,
+            "system": ""
+          },
+          "summary": {
+            "temperature": 70,
+            "pressure": "4",
+            "unit": "kgf",
+            "flow": 1300,
+            "phase": "Вода, жидкая фаза",
+            "size": [
+              426,
+              9
+            ],
+            "velocity": 2.824315197509992,
+            "pass": true,
+            "standard": "426 × 9 мм"
+          }
+        }
+      ],
+      "draft": {
+        "application": "kontur",
+        "version": 2,
+        "inputs": {
+          "name": "Насыщенный пар",
+          "purpose": "saturated",
+          "mode": "satSteam",
+          "temp": "70",
+          "pressure": "898.675",
+          "unit": "kpa",
+          "atm": "101.325",
+          "flow": "20",
+          "vmin": "20",
+          "vmax": "40",
+          "catalog": "t1"
+        },
+        "custom": [],
+        "manualChoice": null,
+        "atmLocked": true,
+        "system": ""
+      },
+      "activePipeId": null
+    }
+  ]
+}

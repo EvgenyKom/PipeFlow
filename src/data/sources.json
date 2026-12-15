@@ -1,0 +1,67 @@
+{
+  "baseline": {
+    "file": "legacy/index.html",
+    "version": "2.7",
+    "sha256": "343bb141865d452ef88d64ea0deccc5b97f70d1c984b1b163cea03a3447f2b9a"
+  },
+  "sources": {
+    "sto747": {
+      "title": "СТО 79814898 747-2014",
+      "edition": "2014",
+      "legacyPath": "DATA.stoTables",
+      "tables": [
+        1,
+        2,
+        3,
+        6,
+        7
+      ],
+      "unit": "mm",
+      "scope": "Номинальная геометрия для предварительной проверки скорости воды и пара.",
+      "limitations": "Данные и обозначения перенесены из версии 2.7. Применимость по давлению, температуре, материалу и условиям поставки не проверена.",
+      "verification": "originalNotChecked",
+      "redistribution": "unconfirmed"
+    },
+    "speedHeating": {
+      "title": "Скорости в теплоподготовительных установках",
+      "legacyPath": "REFERENCE_DATA.speedHeating.rows",
+      "workbook": "Расчет диаметров ПОК.xlsm",
+      "sheet": "скорость среды",
+      "sheetRows": "39–66",
+      "reference": "Шубин Е. П., Левин Б. И. Проектирование теплоподготовительных установок ТЭЦ и котельных",
+      "edition": null,
+      "table": "3-19",
+      "page": 260,
+      "unit": "m/s",
+      "scope": "Рекомендуемые скорости для предварительного подбора.",
+      "limitations": "Библиографическая ссылка приведена по справке версии 2.7. Книга и первоисточник не сверены.",
+      "verification": "originalNotChecked",
+      "redistribution": "unconfirmed"
+    },
+    "speedStation": {
+      "title": "Скорости сред в станционных трубопроводах",
+      "legacyPath": "REFERENCE_DATA.speedStation.rows",
+      "workbook": "Расчет диаметров ПОК.xlsm",
+      "sheet": "скорость среды",
+      "sheetRows": "3–36",
+      "reference": null,
+      "edition": null,
+      "unit": "m/s",
+      "scope": "Ориентиры скорости станционных трубопроводов воды и пара.",
+      "limitations": "Первоисточник в справке версии 2.7 не указан. Для свободного слива не учитываются самотёк и заполнение.",
+      "verification": "primarySourceUnknown",
+      "redistribution": "unconfirmed"
+    },
+    "legacyV1": {
+      "title": "Исторические наборы для расчётов kontur v1",
+      "legacyPath": "DATA.catalogs",
+      "reference": null,
+      "edition": null,
+      "unit": "mm",
+      "scope": "Идентификация прежнего сортамента при миграции.",
+      "limitations": "Нормативное происхождение размеров не установлено. Исключены из действующего сортамента.",
+      "verification": "primarySourceUnknown",
+      "redistribution": "unconfirmed"
+    }
+  }
+}

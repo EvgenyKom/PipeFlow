@@ -1,0 +1,22 @@
+{
+  "source": "IAPWS R7-97(2012)",
+  "url": "https://iapws.org/public/documents/UWTF-/IF97-Rev.pdf",
+  "volume": [
+    {"table":5, "region":1, "temperatureK":300, "pressureAbsMPa":3, "expectedM3Kg":0.00100215168},
+    {"table":5, "region":1, "temperatureK":300, "pressureAbsMPa":80, "expectedM3Kg":0.000971180894},
+    {"table":5, "region":1, "temperatureK":500, "pressureAbsMPa":3, "expectedM3Kg":0.00120241800},
+    {"table":15, "region":2, "temperatureK":300, "pressureAbsMPa":0.0035, "expectedM3Kg":39.4913866},
+    {"table":15, "region":2, "temperatureK":700, "pressureAbsMPa":0.0035, "expectedM3Kg":92.3015898},
+    {"table":15, "region":2, "temperatureK":700, "pressureAbsMPa":30, "expectedM3Kg":0.00542946619}
+  ],
+  "saturationPressure": [
+    {"table":35, "temperatureK":300, "expectedMPa":0.00353658941},
+    {"table":35, "temperatureK":500, "expectedMPa":2.63889776},
+    {"table":35, "temperatureK":600, "expectedMPa":12.3443146}
+  ],
+  "saturationTemperature": [
+    {"table":36, "pressureAbsMPa":0.1, "expectedK":372.755919},
+    {"table":36, "pressureAbsMPa":1, "expectedK":453.035632},
+    {"table":36, "pressureAbsMPa":10, "expectedK":584.149488}
+  ]
+}

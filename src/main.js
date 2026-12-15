@@ -1,0 +1,83 @@
+import './ui/styles/main.css';
+import { localApiAdapter } from './adapters/localApiAdapter.js';
+import { createCalculation } from './ui/calculation.js';
+import { initForm } from './ui/form.js';
+import { diagnostics } from './ui/diagnostics.js';
+import { clearResult, renderResult } from './ui/results.js';
+import { renderTable } from './ui/table.js';
+import { initProjects } from './ui/projects.js';
+import { initReportActions } from './ui/reportActions.js';
+import { initReference } from './ui/reference.js';
+
+const byId = id => document.getElementById(id);
+const form = byId('parameters');
+const { sync, read } = initForm(form);
+let result = null;
+const setReport = initReportActions(() => projects.reportContext());
+initReference();
+
+byId('launch').textContent = location.protocol === 'file:' ? 'Автономный режим' : 'Веб-режим';
+
+function clear() {
+  result = null;
+  setReport(null);
+  clearResult();
+  renderTable(null);
+  diagnostics(byId('warnings'), []);
+}
+
+const calculate = createCalculation(localApiAdapter, {
+  pending() {
+    clear();
+    diagnostics(byId('error'), []);
+    form.querySelectorAll('[aria-invalid]').forEach(input => input.removeAttribute('aria-invalid'));
+    byId('status').textContent = 'Выполняется расчёт…';
+  },
+  failure(errors) {
+    clear();
+    byId('status').textContent = '';
+    diagnostics(byId('error'), errors, form);
+  },
+  success(response, values) {
+    renderResult(response, values);
+    renderTable(response);
+    diagnostics(byId('warnings'), response.warnings);
+    byId('status').textContent = '';
+    projects.complete(response);
+    setReport(response, values);
+    result = response;
+  },
+});
+
+sync();
+const projects = initProjects({ form, read, sync, calculate });
+
+function update(event) {
+  sync(event.target.id === 'purpose');
+  projects.recalculate();
+}
+form.addEventListener('input', event => {
+  if (event.target.type === 'text') update(event);
+});
+form.addEventListener('change', event => {
+  if (event.target.type !== 'text') update(event);
+});
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  sync();
+  projects.recalculate();
+});
+
+byId('rows').addEventListener('click', async event => {
+  const pipeId = event.target.closest('button')?.dataset.pipe;
+  if (!pipeId) return;
+  await projects.choose(pipeId);
+  const chosen = byId('rows').querySelector('[aria-pressed=true]');
+  if (chosen?.dataset.pipe === pipeId && document.activeElement === document.body) chosen.focus();
+});
+byId('autoSelect').addEventListener('click', async () => {
+  await projects.choose(null);
+  if (document.activeElement === document.body) byId('onlyPass').focus();
+});
+document.querySelector('.switch').addEventListener('change', () => renderTable(result));
+byId('diameterFilter').addEventListener('input', () => renderTable(result));
