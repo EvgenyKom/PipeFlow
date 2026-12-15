@@ -1,0 +1,41 @@
+import catalog from '../data/catalogs/sto-747-2014.json' with { type: 'json' };
+import velocities from '../data/velocities.json' with { type: 'json' };
+import { diagnostic, errorCodes } from './errorCodes.js';
+import { checkNumber, checkObject, isRecord } from './fields.js';
+import { validateState } from './validateState.js';
+
+export const schemaVersion = 1;
+const required = ['schemaVersion', 'state', 'massFlowKgS', 'velocityRange', 'purposeId', 'catalogId'];
+const catalogIds = new Set([catalog.id, ...catalog.tables.map(table => table.id)]);
+const purposeIds = new Set(velocities.purposes.map(purpose => purpose.id));
+
+function validateVelocityRange(range) {
+  const errors = checkObject(range, 'velocityRange', ['minMS', 'maxMS']);
+  if (errors.length) return errors;
+  errors.push(...checkNumber(range.minMS, 'velocityRange.minMS', true));
+  errors.push(...checkNumber(range.maxMS, 'velocityRange.maxMS', true));
+  if (!errors.length && range.minMS > range.maxMS) {
+    errors.push(diagnostic(errorCodes.invertedRange, 'velocityRange'));
+  }
+  return errors;
+}
+
+export function validateInput(request) {
+  if (isRecord(request) && Object.hasOwn(request, 'schemaVersion') && request.schemaVersion !== schemaVersion) {
+    return [diagnostic(errorCodes.unsupportedVersion, 'schemaVersion', { supported: schemaVersion })];
+  }
+  const errors = checkObject(request, '', required, ['manualPipeId']);
+  if (errors.length) return errors;
+
+  errors.push(...validateState(request.state));
+  errors.push(...checkNumber(request.massFlowKgS, 'massFlowKgS', true));
+  errors.push(...validateVelocityRange(request.velocityRange));
+  if (!purposeIds.has(request.purposeId)) errors.push(diagnostic(errorCodes.unknownPurpose, 'purposeId'));
+  if (!catalogIds.has(request.catalogId)) errors.push(diagnostic(errorCodes.unknownCatalog, 'catalogId'));
+  const { manualPipeId } = request;
+  if (Object.hasOwn(request, 'manualPipeId') && manualPipeId !== null
+    && (typeof manualPipeId !== 'string' || !manualPipeId.trim())) {
+    errors.push(diagnostic(errorCodes.invalidManualPipe, 'manualPipeId'));
+  }
+  return errors;
+}

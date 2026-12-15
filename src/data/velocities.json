@@ -1,0 +1,227 @@
+{
+  "version": "1.0.0",
+  "legacyPath": "PURPOSES",
+  "unit": "m/s",
+  "purposes": [
+    {
+      "id": "netPressure",
+      "label": "Сетевая вода — напор насосов",
+      "minMS": 2,
+      "maxMS": 3,
+      "hint": "Теплоподготовка, табл. 3-19",
+      "kind": "recommendation",
+      "sourceId": "speedHeating",
+      "referenceRow": 9
+    },
+    {
+      "id": "netSuction",
+      "label": "Сетевая вода — всас насосов",
+      "minMS": 0.5,
+      "maxMS": 1.5,
+      "hint": "Теплоподготовка, табл. 3-19",
+      "kind": "recommendation",
+      "sourceId": "speedHeating",
+      "referenceRow": 8
+    },
+    {
+      "id": "feed",
+      "label": "Питательная вода котлов",
+      "minMS": 2.5,
+      "maxMS": 4,
+      "hint": "Станционные трубопроводы; источник в книге не указан",
+      "kind": "recommendation",
+      "sourceId": "speedStation",
+      "referenceRow": 12
+    },
+    {
+      "id": "cond",
+      "label": "Конденсатопроводы",
+      "minMS": 2,
+      "maxMS": 3,
+      "hint": "Теплоподготовка, табл. 3-19",
+      "kind": "recommendation",
+      "sourceId": "speedHeating",
+      "referenceRow": 6
+    },
+    {
+      "id": "wpuSuction",
+      "label": "ВПУ — всас насосов сырой / декарбонизированной воды",
+      "minMS": 0.5,
+      "maxMS": 1,
+      "hint": "Теплоподготовка, табл. 3-19",
+      "kind": "recommendation",
+      "sourceId": "speedHeating",
+      "referenceRow": 11
+    },
+    {
+      "id": "wpuPressure",
+      "label": "ВПУ — напор насосов",
+      "minMS": 2,
+      "maxMS": 3,
+      "hint": "Теплоподготовка, табл. 3-19",
+      "kind": "recommendation",
+      "sourceId": "speedHeating",
+      "referenceRow": 12
+    },
+    {
+      "id": "makeSuction",
+      "label": "Подпитка — всас насосов",
+      "minMS": 0.5,
+      "maxMS": 0.8,
+      "hint": "Теплоподготовка, табл. 3-19",
+      "kind": "recommendation",
+      "sourceId": "speedHeating",
+      "referenceRow": 14
+    },
+    {
+      "id": "makePressure",
+      "label": "Подпитка — напор насосов",
+      "minMS": 2.5,
+      "maxMS": 3.5,
+      "hint": "Теплоподготовка, табл. 3-19",
+      "kind": "recommendation",
+      "sourceId": "speedHeating",
+      "referenceRow": 15
+    },
+    {
+      "id": "recirc",
+      "label": "Вода — рециркуляция",
+      "minMS": 3.5,
+      "maxMS": 4,
+      "hint": "Теплоподготовка, табл. 3-19",
+      "kind": "recommendation",
+      "sourceId": "speedHeating",
+      "referenceRow": 16
+    },
+    {
+      "id": "waterAux",
+      "label": "Сырая / ХОВ / техническая вода — под давлением",
+      "minMS": 2,
+      "maxMS": 3,
+      "hint": "Станционные трубопроводы; источник в книге не указан",
+      "kind": "recommendation",
+      "sourceId": "speedStation",
+      "referenceRow": 13
+    },
+    {
+      "id": "waterSuction",
+      "label": "Вода — всас насосов, общий ориентир",
+      "minMS": 0.6,
+      "maxMS": 1.5,
+      "hint": "Станционные трубопроводы; источник в книге не указан",
+      "kind": "recommendation",
+      "sourceId": "speedStation",
+      "referenceRow": 15
+    },
+    {
+      "id": "drain",
+      "label": "Вода — свободный слив, общий ориентир",
+      "minMS": 1,
+      "maxMS": 2,
+      "hint": "Только ориентир скорости; без расчёта самотёка и заполнения",
+      "kind": "recommendation",
+      "sourceId": "speedStation",
+      "referenceRow": 16
+    },
+    {
+      "id": "freshHigh",
+      "label": "Свежий пар — высокое / сверхвысокое давление",
+      "minMS": 40,
+      "maxMS": 60,
+      "hint": "Станционные трубопроводы; источник в книге не указан",
+      "kind": "recommendation",
+      "sourceId": "speedStation",
+      "referenceRow": 2
+    },
+    {
+      "id": "freshOther",
+      "label": "Свежий пар — повышенное / среднее / низкое давление",
+      "minMS": 40,
+      "maxMS": 70,
+      "hint": "Станционные трубопроводы; источник в книге не указан",
+      "kind": "recommendation",
+      "sourceId": "speedStation",
+      "referenceRow": 3
+    },
+    {
+      "id": "super",
+      "label": "Перегретый пар — теплоподготовка",
+      "minMS": 40,
+      "maxMS": 70,
+      "hint": "Теплоподготовка, табл. 3-19",
+      "kind": "recommendation",
+      "sourceId": "speedHeating",
+      "referenceRow": 2
+    },
+    {
+      "id": "hotReheat",
+      "label": "Промперегрев — горячий пар",
+      "minMS": 40,
+      "maxMS": 50,
+      "hint": "Станционные трубопроводы; источник в книге не указан",
+      "kind": "recommendation",
+      "sourceId": "speedStation",
+      "referenceRow": 5
+    },
+    {
+      "id": "coldReheat",
+      "label": "Промперегрев — холодный пар",
+      "minMS": 35,
+      "maxMS": 45,
+      "hint": "Станционные трубопроводы; источник в книге не указан",
+      "kind": "recommendation",
+      "sourceId": "speedStation",
+      "referenceRow": 6
+    },
+    {
+      "id": "lowSteam",
+      "label": "Прочий пар — низкое давление",
+      "minMS": 40,
+      "maxMS": 70,
+      "hint": "Станционные трубопроводы; источник в книге не указан",
+      "kind": "recommendation",
+      "sourceId": "speedStation",
+      "referenceRow": 8
+    },
+    {
+      "id": "saturated",
+      "label": "Насыщенный пар",
+      "minMS": 20,
+      "maxMS": 40,
+      "hint": "Теплоподготовка, табл. 3-19",
+      "kind": "recommendation",
+      "sourceId": "speedHeating",
+      "referenceRow": 3
+    },
+    {
+      "id": "rou",
+      "label": "Пар — подвод к РОУ / РУ / БРОУ",
+      "minMS": 60,
+      "maxMS": 90,
+      "hint": "Теплоподготовка, табл. 3-19",
+      "kind": "recommendation",
+      "sourceId": "speedHeating",
+      "referenceRow": 4
+    },
+    {
+      "id": "extraction",
+      "label": "Отборный / редуцированный пар",
+      "minMS": 40,
+      "maxMS": 50,
+      "hint": "Теплоподготовка, табл. 3-19",
+      "kind": "recommendation",
+      "sourceId": "speedHeating",
+      "referenceRow": 5
+    },
+    {
+      "id": "custom",
+      "label": "Свой диапазон",
+      "minMS": 2,
+      "maxMS": 3,
+      "hint": "Пределы задаёт пользователь",
+      "kind": "userDefined",
+      "sourceId": null,
+      "referenceRow": null
+    }
+  ]
+}

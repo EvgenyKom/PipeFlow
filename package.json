@@ -1,0 +1,17 @@
+{
+  "name": "pipeflow",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run",
+    "test:legacy": "node tests/check-baseline.mjs",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "vite": "8.4.3",
+    "vite-plugin-singlefile": "2.3.4",
+    "vitest": "5.1.2"
+  }
+}

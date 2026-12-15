@@ -1,0 +1,22 @@
+{
+  "application": "kontur",
+  "version": 1,
+  "inputs": {
+    "name": "Обратная сетевая вода",
+    "purpose": "netPressure",
+    "mode": "pt",
+    "temp": "70",
+    "pressure": "0.493591",
+    "unit": "mpa",
+    "atm": "101.325",
+    "flow": "1300",
+    "vmin": "2",
+    "vmax": "3",
+    "catalog": "0",
+    "pressureType": "absolute"
+  },
+  "custom": [],
+  "manualChoice": "377x50",
+  "atmLocked": true,
+  "system": ""
+}

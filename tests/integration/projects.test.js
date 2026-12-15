@@ -1,0 +1,316 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import {
+  activeProject, activeLine, newProject, workspace, deleteLine, openLine, saveLine, sameInput, dirtyDraft,
+} from '../../src/projects/workspace.js';
+import { differences } from '../../src/projects/comparison.js';
+import { decodeFile, decodeWorkspace, encode, exportDocument, maxBytes, prepareImport } from '../../src/io/files.js';
+import { localWorkspace, storageKey } from '../../src/storage/localWorkspace.js';
+import { prepareRequest } from '../../src/ui/form.js';
+import { localApiAdapter } from '../../src/adapters/localApiAdapter.js';
+import { compareSaved } from '../../src/ui/library.js';
+import { createReport } from '../../src/reports/report.js';
+import { reportCsv } from '../../src/io/csv.js';
+
+function fixture(name) {
+  return readFileSync(new URL('../fixtures/projects/' + name + '.json', import.meta.url), 'utf8');
+}
+function sample() {
+  const { values, manualPipeId, atmLocked } = decodeFile(fixture('calculation-v2')).calculation;
+  return workspace(newProject('Проект', { values, manualPipeId, atmLocked }));
+}
+function calculate(draft) {
+  return localApiAdapter.calculatePipeline(prepareRequest(draft.values, draft.manualPipeId).request);
+}
+
+test.each(['calculation-v1', 'calculation-v2', 'library-v2', 'project-v3', 'workspace-v3'])(
+  'перенос оригинала %s и повторное чтение в формате PipeFlow', name => {
+    const raw = fixture(name);
+    const doc = decodeFile(raw);
+    expect(decodeFile(encode(doc))).toStrictEqual(doc);
+    expect(fixture(name)).toBe(raw);
+    if (doc.calculation) expect(doc.calculation.original).toEqual(JSON.parse(raw));
+  },
+);
+
+test('ENG-001 · давление v1 преобразуется один раз, прежняя труба остаётся в исходнике', async () => {
+  const original = JSON.parse(fixture('calculation-v1'));
+  const doc = decodeFile(JSON.stringify(original));
+  const draft = decodeFile(encode(doc)).calculation;
+  const result = await calculate(draft);
+  expect(result.state.pressureAbsPa).toBeCloseTo(493591, 6);
+  expect(draft.values.pressure).toBe('0.392266');
+  expect(result.selected.pipeId).toBe('426x9');
+  expect(result.warnings[0].code).toBe('MANUAL_PIPE_NOT_FOUND');
+  expect(draft.manualPipeId).toBe('377x50');
+  const comparison = compareSaved(newProject('Перенос', draft), result);
+  expect(comparison.missing).toBe(true);
+  expect(comparison.messages.join(' ')).toMatch(/377 × 50 мм отсутствует.*подтверждения.*426 × 9 мм/);
+  draft.manualPipeId = null;
+  expect(draft.original).toEqual(original);
+});
+
+test('избыточное давление v1, второй исторический набор и дополнительные размеры', async () => {
+  const old = JSON.parse(fixture('calculation-v1'));
+  Object.assign(old.inputs, { pressureType: 'gauge', catalog: '1' });
+  old.custom = [[377, 50]];
+  const { calculation } = decodeFile(JSON.stringify(old));
+  expect(calculation.original.custom).toEqual([[377, 50]]);
+  expect((await calculate(calculation)).state.pressureAbsPa).toBeCloseTo(594916, 6);
+});
+
+test('DATA-004 · историческая сводка не подменяет результат API', async () => {
+  const old = JSON.parse(fixture('library-v2'));
+  const line = decodeFile(JSON.stringify(old)).pipelines[0];
+  const result = await calculate(line.calculation);
+  expect(differences(line, result)).toEqual([]);
+  old.pipelines[0].summary.velocity = 123;
+  const changed = decodeFile(JSON.stringify(old)).pipelines[0];
+  expect(differences(changed, result)).toEqual(['скорость']);
+  expect(changed.summary.legacy.velocity).toBe(123);
+  expect(result.selected.velocityMS).toBeCloseTo(2.824315, 6);
+  const project = activeProject(sample());
+  project.pipelines.push(changed);
+  openLine(project, changed);
+  const { mismatch, messages } = compareSaved(project, result);
+  expect(mismatch).toBe(true);
+  const csv = reportCsv(createReport(result, project.draft.values, { comparison: messages }));
+  for (const text of ['123,000 м/с', 'не указаны', '2,824 м/с', result.methodVersion, result.apiVersion]) {
+    expect(csv).toContain(text);
+  }
+  expect(changed.summary.legacy.velocity).toBe(123);
+});
+
+test('DATA-004 · разные версии методики видны и при совпадении чисел', async () => {
+  const project = activeProject(sample());
+  const result = await calculate(project.draft);
+  saveLine(project, result);
+  activeLine(project).summary.methodVersion = 'previous';
+  const comparison = compareSaved(project, result);
+  expect(comparison.mismatch).toBe(true);
+  expect(comparison.messages.join(' ')).toMatch(/previous.*версии.*legacy-2.7/);
+});
+
+test('DATA-001 · строка 150 символов читается, переполнение не затирает последнюю запись', () => {
+  const state = sample();
+  const values = activeProject(state).draft.values;
+  values.flow = '1'.padStart(150, '0');
+  expect(prepareRequest(values).request).toBeDefined();
+  const raw = encode(state);
+  const storage = memory(raw);
+  const db = localWorkspace(() => storage);
+  expect(db.load().state).toEqual(state);
+  for (const length of [151, 152]) {
+    values.flow = '1'.padStart(length, '0');
+    expect(db.save(state)).toContain('150');
+    expect(storage.raw).toBe(raw);
+    expect(() => encode(state)).toThrow(/150/);
+    expect(() => decodeWorkspace(JSON.stringify(state))).toThrow(/150/);
+  }
+});
+
+test('DATA-002 · новый черновик с нулевым расходом требует подтверждения замены и переживает чтение', async () => {
+  const state = sample();
+  const project = activeProject(state);
+  const initial = structuredClone(project.draft);
+  const blank = structuredClone(initial);
+  blank.values.name = 'Новый трубопровод';
+  project.draft = structuredClone(blank);
+  expect(dirtyDraft(project, initial, blank)).toBe(false);
+  project.draft.values.flow = '0';
+  const result = await calculate(project.draft);
+  expect(result.ok).toBe(false);
+  expect(() => saveLine(project, result)).toThrow();
+  const restored = activeProject(decodeWorkspace(encode(state)));
+  expect(restored.draft.values.flow).toBe('0');
+  expect(dirtyDraft(restored, initial, blank)).toBe(true);
+  expect(restored.pipelines).toEqual([]);
+});
+
+test('реестр добавляется без перезаписи черновика и дубликатов, конфликт ID сохраняет обе линии', () => {
+  const state = sample();
+  const library = decodeFile(fixture('library-v2'));
+  const first = prepareImport(state, library);
+  expect(prepareImport(first, library)).toEqual(first);
+  library.pipelines[0].summary.legacy.velocity = 123;
+  const second = prepareImport(first, library);
+  const project = activeProject(second);
+  expect(project.draft).toEqual(activeProject(state).draft);
+  expect(project.pipelines).toHaveLength(2);
+  expect(project.pipelines[0].id).not.toBe(project.pipelines[1].id);
+  expect(prepareImport(second, library)).toEqual(second);
+});
+
+test('изменение ошибочного черновика не меняет линию, открытие явно возвращает её', async () => {
+  const state = sample();
+  const project = activeProject(state);
+  const draft = project.draft;
+  const result = await calculate(draft);
+  saveLine(project, result);
+  const line = activeLine(project);
+  expect(line.summary.methodVersion).toBe(result.methodVersion);
+  expect(differences(line, result)).toEqual([]);
+  draft.values.flow = '';
+  expect(sameInput(draft, line.calculation)).toBe(false);
+  const restored = activeProject(decodeWorkspace(encode(state)));
+  expect(restored.draft.values.flow).toBe('');
+  expect(activeLine(restored).calculation.values.flow).toBe('1300');
+  openLine(restored, activeLine(restored));
+  restored.draft.values.name = 'Изменена';
+  saveLine(restored, await calculate(restored.draft));
+  expect(restored.pipelines).toHaveLength(1);
+  expect(activeLine(restored).id).toBe(line.id);
+  deleteLine(restored, line.id);
+  expect(restored.activePipeId).toBeNull();
+  expect(restored.draft.values.name).toBe('Изменена');
+});
+
+test('сохраняются выбор вне диапазона и коды предупреждений', async () => {
+  const state = sample();
+  const project = activeProject(state);
+  project.draft.manualPipeId = '377x9';
+  saveLine(project, await calculate(project.draft));
+  expect(activeLine(activeProject(decodeWorkspace(encode(state)))).summary).toMatchObject({
+    warnings: ['MANUAL_VELOCITY_OUT_OF_RANGE'], pipeId: '377x9', velocityAccepted: false,
+  });
+});
+
+test.each(['project', 'workspace', 'calculation'])('цикл выгрузки %s и импорт без изменения источника', kind => {
+  const state = sample();
+  const before = structuredClone(state);
+  const doc = decodeFile(encode(exportDocument(state, kind)));
+  const next = prepareImport(state, doc);
+  expect(state).toEqual(before);
+  expect(activeProject(next).draft).toEqual(activeProject(state).draft);
+  if (kind !== 'calculation') {
+    expect(next.projects).toHaveLength(2);
+    expect(activeProject(next).name).toContain('(копия)');
+    expect(next.activeProjectId).not.toBe(state.activeProjectId);
+  }
+  expect(decodeWorkspace(encode(next))).toEqual(next);
+});
+
+test('DATA-003 · 100 проектов можно восстановить с исходным активным ID, но нельзя добавить к существующему', () => {
+  const state = sample();
+  const full = sample();
+  while (full.projects.length < 100) full.projects.push(newProject('Копия', activeProject(full).draft));
+  full.activeProjectId = full.projects[99].id;
+  expect(() => prepareImport(state, full)).toThrow(/100/);
+  expect(prepareImport(state, decodeWorkspace(encode(full)), true)).toEqual(full);
+  expect(state.projects).toHaveLength(1);
+  expect(() => prepareImport(state, exportDocument(full, 'project'), true)).toThrow();
+  expect(state.projects).toHaveLength(1);
+});
+
+test.each([
+  data => { data.version = 2; },
+  data => { data.activeProjectId = 'missing'; },
+  data => { data.projects.push(data.projects[0]); },
+  data => { data.projects[0].activePipeId = 'unknown'; },
+  data => { data.projects[0].draft.values.mode = 'wet'; },
+  data => { data.projects[0].draft.values.flow = '0'.repeat(151); },
+  data => { data.projects[0].draft.values.atm = '90'; },
+  data => { data.projects[0].draft.values.unit = 'psi'; },
+  data => { data.projects[0].draft.manualPipeId = {}; },
+  data => { data.projects[0].draft.values.pressureGaugePa = 0; },
+])('нарушение схемы %# отклоняется при записи и чтении', mutate => {
+  const state = sample();
+  mutate(state);
+  expect(() => encode(state)).toThrow();
+  expect(() => decodeFile(JSON.stringify(state))).toThrow();
+});
+
+test.each([
+  data => { data.project.pipelines.push(data.project.pipelines[0]); },
+  data => { data.project.pipelines[0].summary.size = [14, 8]; },
+  data => { data.project.draft.custom = [[10, 5]]; },
+  data => { data.project.draft.version = 4; },
+  data => { data.project.draft.inputs.catalog = 'unknown'; },
+])('повреждённая запись старого проекта %# исключает частичную загрузку', mutate => {
+  const source = JSON.parse(fixture('project-v3'));
+  mutate(source);
+  expect(() => decodeFile(JSON.stringify(source))).toThrow();
+});
+
+test('отказ для недопустимого JSON и превышения размера в байтах UTF-8', () => {
+  expect(() => decodeFile('{')).toThrow(/JSON/);
+  expect(() => decodeFile('я'.repeat(maxBytes / 2 + 1))).toThrow(/байт/);
+});
+
+test('DATA-003 · граница реестра 1000 линий и ограничение полной выгрузки в байтах', async () => {
+  const state = sample();
+  const project = activeProject(state);
+  saveLine(project, await calculate(project.draft));
+  const line = activeLine(project);
+  project.pipelines = Array.from({ length: 1000 }, (_, i) => ({ ...line, id: String(i) }));
+  project.activePipeId = null;
+  expect(decodeWorkspace(encode(state)).projects[0].pipelines).toHaveLength(1000);
+  project.pipelines.push(line);
+  expect(() => encode(state)).toThrow(/число записей/);
+  project.pipelines.pop();
+  state.projects = Array.from({ length: 20 }, (_, i) => ({ ...project, id: String(i) }));
+  state.activeProjectId = '0';
+  expect(() => encode(state)).toThrow(/байт/);
+  expect(() => decodeWorkspace(JSON.stringify(state))).toThrow(/байт/);
+});
+
+test('рабочая область с двумя разными проектами сохраняет черновики и активную линию', async () => {
+  const state = sample();
+  saveLine(activeProject(state), await calculate(activeProject(state).draft));
+  const other = newProject('Второй', activeProject(state).draft);
+  other.draft.values.flow = '12,5';
+  state.projects.push(other);
+  state.activeProjectId = other.id;
+  const restored = prepareImport(sample(), decodeFile(encode(state)), true);
+  expect(activeProject(restored).draft.values.flow).toBe('12,5');
+  expect(activeLine(restored.projects[0]).calculation.values.flow).toBe('1300');
+  expect(restored).toEqual(state);
+});
+
+function memory(raw = null) {
+  return {
+    raw,
+    getItem(key) { expect(key).toBe(storageKey); return this.raw; },
+    setItem(key, text) { expect(key).toBe(storageKey); this.raw = text; },
+  };
+}
+
+test('повреждённую запись нельзя затереть', () => {
+  const storage = memory('{');
+  const db = localWorkspace(() => storage);
+  expect(db.load().error).toMatch(/повреждено/);
+  expect(db.save(sample())).toBeTruthy();
+  expect(storage.raw).toBe('{');
+});
+
+test('запрет доступа и исчерпание квоты явно видны, возможна повторная запись', () => {
+  const deny = () => { throw new Error('недоступно'); };
+  expect(localWorkspace(deny).load().error).toBeTruthy();
+  const raw = encode(sample());
+  const storage = memory(raw);
+  const db = localWorkspace(() => storage);
+  const { state } = db.load();
+  activeProject(state).draft.values.name = 'Изменение';
+  const write = storage.setItem;
+  storage.setItem = deny;
+  expect(db.save(state)).toMatch(/не выполнена/);
+  expect(storage.raw).toBe(raw);
+  storage.setItem = write;
+  expect(db.save(state)).toBe('');
+  expect(decodeWorkspace(storage.raw)).toEqual(state);
+});
+
+test('вторая вкладка обнаруживает чужую запись даже до получения события storage', () => {
+  const storage = memory();
+  const first = localWorkspace(() => storage);
+  const second = localWorkspace(() => storage);
+  first.load();
+  second.load();
+  const a = sample();
+  first.save(a);
+  expect(second.save(sample())).toMatch(/вкладке/);
+  expect(decodeWorkspace(storage.raw)).toEqual(a);
+  expect(first.changed({ key: 'kontur-projects-v3', newValue: 'old' })).toBe('');
+  expect(first.changed({ key: null, newValue: null })).toMatch(/вкладке/);
+  expect(first.save(sample())).toBeTruthy();
+});

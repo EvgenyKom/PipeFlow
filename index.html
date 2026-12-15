@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PipeFlow — подбор диаметра трубопровода</title>
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap bar">
+      <div class="brand">
+        <svg viewBox="0 0 36 36" width="36" height="36" fill="none" stroke="currentColor" aria-hidden="true">
+          <circle cx="18" cy="18" r="15" stroke-width="5"/>
+          <path d="M7 17q5-6 11-2t11-2M7 23q5-6 11-2t11-2" stroke-width="3"/>
+        </svg>PipeFlow
+      </div>
+      <h1>Подбор диаметра трубопровода</h1>
+      <span class="local" id="launch"></span>
+      <button id="reference" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Справка</button>
+      <button id="reset" type="button"><svg class="icon" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>Исходный пример</button>
+    </div>
+  </header>
+  <section class="wrap panel workspace" aria-label="Проекты и линии">
+    <div class="project-bar">
+      <label class="picker">Проект<select id="projectSelect"></select></label>
+      <button id="manage" aria-expanded="false" aria-controls="registry">Проекты и линии</button>
+      <button id="newPipe">Новая линия</button>
+      <button id="savePipe" class="primary" disabled>Сохранить линию</button>
+      <button id="files" aria-expanded="false" aria-controls="transfers">Файлы JSON</button>
+    </div>
+    <div id="registry" hidden>
+      <div class="tools">
+        <button id="newProject">Новый проект</button>
+        <button id="editProject">Изменить проект</button>
+        <button id="deleteProject" class="remove">Удалить проект</button>
+        <span id="projectDescription"></span>
+      </div>
+      <div class="tools">
+        <h2>Линии проекта <span id="libraryCount"></span></h2>
+        <input id="librarySearch" type="search" placeholder="Поиск по линии или системе" aria-label="Поиск по линии или системе">
+      </div>
+      <div id="libraryList"></div>
+    </div>
+    <div id="transfers" hidden>
+      <h3>Скачать JSON</h3>
+      <div class="tools">
+        <button id="save">Текущий расчёт</button>
+        <button id="saveProject">Текущий проект</button>
+        <button id="exportLibrary">Все проекты</button>
+      </div>
+      <h3>Открыть файл</h3>
+      <div class="tools">
+        <button id="importFile">Импортировать JSON</button>
+        <button id="restoreFile">Восстановить все проекты</button>
+        <input id="load" type="file" accept=".json,application/json" hidden>
+      </div>
+      <small>Импорт добавляет проекты или открывает расчёт как черновик. Восстановление заменяет всю рабочую область. Перед восстановлением скачайте все проекты.</small>
+    </div>
+    <p id="projectNotice" role="status" hidden></p>
+    <p id="storageWarning" role="alert" hidden></p>
+  </section>
+  <dialog id="projectDialog" aria-labelledby="dialogTitle">
+    <form id="projectEditor">
+      <h2 id="dialogTitle">Проект</h2>
+      <div class="fields">
+        <label>Название проекта<input id="projectName" maxlength="150" required pattern=".*\S.*"></label>
+        <label>Объект / площадка<input id="projectObject" maxlength="150"></label>
+        <label>Комментарий<input id="projectComment" maxlength="500"></label>
+        <div class="tools">
+          <button type="button" id="cancelProject">Отмена</button>
+          <button class="primary" type="submit" id="applyProject">Сохранить</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <main class="wrap">
+    <form class="panel" id="parameters" autocomplete="off" novalidate>
+      <h2><svg class="icon" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>Параметры линии</h2>
+      <div class="storage-note">
+        <p id="draftState"></p>
+        <p id="projectStatus" role="status"></p>
+        <button type="button" id="discard" hidden>Вернуть сохранённую линию</button>
+      </div>
+      <div class="fields">
+        <label>Система / раздел проекта<input id="pipeSystem" maxlength="150" placeholder="Например, теплоснабжение"></label>
+        <label>Название линии<input id="name" maxlength="150" value="Обратная сетевая вода"></label>
+        <label>Назначение трубопровода<select id="purpose" aria-describedby="purposeHint"></select></label>
+        <small id="purposeHint"></small>
+        <div class="pair">
+          <label>Мин. скорость, м/с<input id="vmin" inputmode="decimal" value="2"></label>
+          <label>Макс. скорость, м/с<input id="vmax" inputmode="decimal" value="3"></label>
+        </div>
+      </div>
+      <div class="fields">
+        <h3>Рабочий режим</h3>
+        <label>Состояние среды
+          <select id="mode">
+            <option value="pt">Вода / пар по температуре и давлению</option>
+            <option value="satLiquid">Насыщенная вода по давлению</option>
+            <option value="satSteam">Насыщенный пар по давлению</option>
+          </select>
+        </label>
+        <div class="pair">
+          <label id="temperatureField">Температура, °C<input id="temp" inputmode="decimal" value="70" aria-describedby="tempHint"></label>
+          <label>Массовый расход, т/ч<input id="flow" inputmode="decimal" value="1300"></label>
+        </div>
+        <small id="tempHint"></small>
+        <div class="pair pressure">
+          <label>Рабочее давление (изб.)<input id="pressure" inputmode="decimal" value="4"></label>
+          <label>Единица<select id="unit" aria-describedby="unitHint">
+            <option value="kgf">кгс/см²</option><option value="mpa">МПа</option>
+            <option value="bar">бар</option><option value="kpa">кПа</option>
+          </select></label>
+        </div>
+        <small id="unitHint">Смена единицы сохраняет введённое число.</small>
+        <details id="atmDetails">
+          <summary id="atmSummary">Атмосферное давление</summary>
+          <label class="lock"><input id="atmLocked" type="checkbox" checked>Использовать 101,325 кПа</label>
+          <label>Атмосферное давление, кПа<input id="atm" inputmode="decimal" value="101,325" disabled></label>
+          <small>Абсолютное давление равно сумме избыточного и атмосферного.</small>
+        </details>
+      </div>
+      <div class="fields">
+        <label>Сортамент труб<select id="catalog"></select></label>
+        <button id="calculate" type="submit" class="primary">Пересчитать</button>
+      </div>
+    </form>
+    <section class="results" aria-label="Результаты расчёта">
+      <noscript>Для расчёта включите JavaScript в браузере.</noscript>
+      <div class="report-tools">
+        <button id="csv" disabled title="Все проверенные размеры независимо от фильтров">
+          <svg class="icon" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>CSV · все размеры
+        </button>
+        <label>Печать
+          <select id="printScope">
+            <option value="all">Все размеры</option>
+            <option value="filtered">По фильтрам</option>
+          </select>
+        </label>
+        <button id="print" disabled><svg class="icon" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Печать / PDF</button>
+      </div>
+      <p id="exportStatus" role="status" hidden></p>
+      <div id="error" role="alert" hidden></div>
+      <div id="status" role="status">Подготовка расчёта…</div>
+      <div id="warnings" role="status" hidden></div>
+      <div id="comparison" role="status" hidden></div>
+      <div class="panel" id="result" hidden>
+        <div class="selection">
+          <div class="choice">
+            <div class="eyebrow">Наружный диаметр × стенка</div>
+            <h2 id="selected" aria-live="polite" aria-atomic="true"></h2>
+            <div class="badges"><span id="selectionMode"></span><span id="acceptance"></span></div>
+            <div id="selectionInfo"></div>
+            <button type="button" id="autoSelect" hidden>Вернуть автоподбор</button>
+          </div>
+          <svg id="scheme" viewBox="0 0 330 222" role="img" aria-label="Схема поперечного сечения трубы, без масштаба">
+            <defs>
+              <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="5" height="5" fill="#699db9"/><path d="M0 0v5" stroke="#c1e3f5" stroke-width="2"/>
+              </pattern>
+            </defs>
+            <g stroke="#c4e7fc" fill="none">
+              <circle cx="145" cy="96" r="78" stroke="url(#hatch)" stroke-width="12"/>
+              <circle cx="145" cy="96" r="84"/><circle cx="145" cy="96" r="72"/>
+              <path d="M145 2v188M43 96h204" stroke-dasharray="14 4 2 4" opacity=".55"/>
+              <path d="M61 102v101m168-101v101M61 196h168M201 37l27-24h84" opacity=".85"/>
+              <path d="M61 196l10-3v6zM229 196l-10-3v6z" fill="#c4e7fc"/>
+            </g>
+            <g fill="#ffc185" stroke="#ffc185">
+              <path d="M73 105h144M73 105l10-3v6zM217 105l-10-3v6z"/>
+              <circle cx="201" cy="37" r="2.5"/>
+            </g>
+            <g fill="white" text-anchor="middle" font-size="15">
+              <text id="pipeCaption" x="145" y="84"></text>
+              <text id="pipeOuter" x="145" y="216"></text>
+              <text id="pipeWall" x="269" y="32"></text>
+            </g>
+          </svg>
+        </div>
+        <dl class="metrics">
+          <div><dt>Скорость потока</dt><dd><strong id="velocity"></strong> м/с</dd></div>
+          <div><dt>Объёмный расход</dt><dd><strong id="q"></strong> м³/ч</dd></div>
+          <div><dt>Плотность среды</dt><dd><strong id="density"></strong> кг/м³</dd></div>
+          <div><dt>Давление (абс.)</dt><dd><strong id="pabs"></strong> МПа</dd></div>
+        </dl>
+        <div class="state">
+          <svg class="icon" aria-hidden="true"><path d="M12 2C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-13Z M9 15q0 3 3 3"/></svg>
+          <div><strong id="stateInfo"></strong><p id="lineInfo"></p></div>
+        </div>
+      </div>
+      <section class="panel sizes" aria-label="Проверка типоразмеров">
+        <div class="table-head">
+          <h2><svg class="icon" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M10 10v10M3 15h18"/></svg>Проверка типоразмеров</h2>
+          <span id="count"></span>
+        </div>
+        <div class="filters">
+          <div class="switch" role="radiogroup" aria-label="Показать типоразмеры">
+            <label><input type="radio" name="show" id="onlyPass" checked>В диапазоне</label>
+            <label><input type="radio" name="show" id="withNearest">С ближайшими</label>
+            <label><input type="radio" name="show" id="showAll">Все</label>
+          </div>
+          <label class="search">
+            <svg class="icon" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+            <input id="diameterFilter" type="search" inputmode="decimal" placeholder="D наружный, мм" aria-label="Точный наружный диаметр, мм">
+          </label>
+        </div>
+        <div class="scroll" tabindex="0" role="region" aria-label="Типоразмеры труб">
+          <table>
+            <thead><tr>
+              <th>Наружный ×<br>стенка, мм</th><th>Внутренний,<br>мм</th><th>Скорость,<br>м/с</th>
+              <th>Запас,<br>%</th><th>Результат</th><th>Выбор</th>
+            </tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="table-foot">
+          <p id="tableFoot" role="status"></p>
+          <p>Автоподбор выбирает наименьший наружный диаметр, затем наименьшую стенку среди подходящих по скорости труб. Запас указан до верхнего предела скорости.</p>
+        </div>
+      </section>
+      <aside class="limits">
+        <svg class="icon" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/></svg>
+        <div>Предварительный подбор по скорости для одного режима. Прочность, потери давления и применимость материала и стенки к рабочим условиям не проверены.
+          <p>Геометрия из «Контура» 2.7 по СТО 79814898 747-2014. Сверка с первоисточником не завершена.</p>
+        </div>
+      </aside>
+    </section>
+  </main>
+  <dialog id="referenceDialog" aria-labelledby="referenceTitle">
+    <header>
+      <h2 id="referenceTitle">Справка PipeFlow</h2>
+      <button type="button" id="closeReference">Закрыть</button>
+    </header>
+    <nav aria-label="Разделы справки">
+      <button data-topic="method" aria-pressed="true">Методика</button>
+      <button data-topic="speeds" aria-pressed="false">Скорости</button>
+      <button data-topic="sizes" aria-pressed="false">Сортамент</button>
+    </nav>
+    <div id="referenceBody" tabindex="0">
+      <section id="method">
+        <h3>Как подбирается труба</h3>
+        <p>Расчёт относится к одному установившемуся режиму чистой воды или пара в полностью заполненном круглом сечении. Плотность принимается постоянной при сравнении размеров.</p>
+        <p class="equations"><span>d = D − 2s</span><span>A = πd² / 4</span><span>Q = ṁν</span><span>w = Q / A</span></p>
+        <p>Из наружного диаметра D вычитают две толщины стенки s. Полученный внутренний диаметр d переводят в метры. Площадь A измеряется в м². Условное обозначение DN в расчёте не используется.</p>
+        <p>Массовый расход в т/ч делят на 3,6 для получения ṁ в кг/с. Удельный объём ν в м³/кг определяет объёмный расход Q в м³/с. Скорость w сравнивается с заданными пределами до экранного округления.</p>
+        <p>В пределах диапазона выбирается минимальный наружный диаметр, затем минимальная стенка. Ручной выбор может выходить за диапазон. Запас равен (wмакс − w) / wмакс × 100 %. Положительный запас возможен и при слишком низкой скорости.</p>
+        <h3>Давление и состояние среды</h3>
+        <p>Введите избыточное давление. После приведения единиц программа прибавит атмосферное давление. При переключении единицы число в поле не пересчитывается.</p>
+        <p>Для IAPWS-IF97 доступны области 1 и 2 и линия насыщения. При вводе температуры и давления диапазон составляет 0–800 °C и 0,000611212677444–100 МПа абс. Область 3 исключена. Вблизи насыщения выберите водяную или паровую ветвь. Обе ветви доступны до давления насыщения при 350 °C, около 16,529 МПа абс.</p>
+        <p>Двухфазные смеси, самотёк, потери давления и прочность не рассчитываются. Состояние среды и применимость сортамента требуют проверки специалистом.</p>
+      </section>
+      <section id="speeds" hidden>
+        <h3>Рекомендуемые скорости</h3>
+        <p>Ориентиры перенесены из «Контура» 2.7. Выбор назначения в форме задаёт начальные пределы. Их можно изменить вручную. Для «Своего диапазона» пределы определяет пользователь.</p>
+        <div id="speedGroups"></div>
+      </section>
+      <section id="sizes" hidden>
+        <h3>Наружный диаметр × стенка, мм</h3>
+        <p id="catalogSource"></p>
+        <p>В общем наборе одинаковые пары объединены. Названия наборов воспроизводят обозначения формы «Контура» 2.7. Условия применения каждой трубы проверяются отдельно.</p>
+        <div id="catalogGroups"></div>
+      </section>
+    </div>
+  </dialog>
+  <article id="printReport"></article>
+</body>
+</html>

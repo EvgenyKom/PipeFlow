@@ -1,0 +1,89 @@
+#printReport { display: none; }
+.report-tools, .report-tools label, #referenceDialog header, #referenceDialog nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.report-tools label { margin-left: auto; color: var(--muted); }
+.report-tools select { width: auto; }
+.report-tools button:disabled, #savePipe:disabled { opacity: .55; cursor: not-allowed; }
+#exportStatus { color: var(--muted); font-size: 13px; }
+#referenceDialog {
+  width: min(94%, 740px);
+  max-height: 90vh;
+  border: 0;
+  padding: 0;
+  border-radius: 14px;
+  color: var(--ink);
+  overflow: hidden;
+}
+#referenceDialog[open] { display: flex; flex-direction: column; }
+#referenceDialog::backdrop { background: #102c4673; }
+#referenceDialog header { padding: 16px 22px; justify-content: space-between; }
+#referenceDialog nav { padding: 0 22px 14px; border-bottom: 1px solid var(--line); }
+#referenceDialog [aria-pressed=true] { color: white; background: var(--blue); border-color: var(--blue); }
+#referenceBody { overflow: auto; padding: 18px 22px; line-height: 1.6; }
+#referenceBody:focus-visible { outline-offset: -3px; }
+#referenceBody h3:not(:first-child) { margin-top: 20px; }
+#referenceBody p, #referenceBody details { margin-top: 10px; }
+#referenceBody details { font-size: inherit; }
+#referenceBody summary { font-weight: 600; }
+#referenceBody dl { display: grid; grid-template-columns: 1fr auto; margin: 12px 0; }
+#referenceBody dt, #referenceBody dd { padding: 7px 4px; border-bottom: 1px solid var(--line); color: var(--ink); }
+#referenceBody dd { font-weight: 600; text-align: right; white-space: nowrap; }
+#referenceBody ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 5px; }
+#referenceBody li, .equations { padding: 8px; border-radius: 6px; background: white; text-align: center; }
+.equations { display: flex; flex-wrap: wrap; justify-content: space-evenly; gap: 8px; background: #eaf5fc; font-weight: 600; }
+@media screen and (max-width: 760px) {
+  #reset { margin-left: 0; }
+  #reference { margin-left: auto; }
+  #referenceDialog header, #referenceDialog nav, #referenceBody { padding-inline: 14px; }
+  #referenceDialog button, .report-tools button { padding: 6px 8px; font-size: 13px; }
+  #referenceDialog nav { gap: 4px; }
+  #referenceDialog nav button { flex: auto; }
+  .report-tools label { margin-left: 0; justify-content: space-between; flex: 1 1 100%; }
+  .report-tools label select { flex: auto; }
+  .report-tools button { order: 2; flex: auto; }
+}
+@media screen and (max-width: 450px) {
+  #reference { margin-left: 0; }
+  .brand { width: 100%; }
+  #reset { margin-left: auto; }
+}
+@page { size: A4 portrait; margin: 13mm 12mm; }
+@media print {
+  html, body { background: white; color: #172c3a; margin: 0; }
+  body > :not(#printReport), dialog::backdrop { display: none !important; }
+  #printReport { display: block; font: 9pt/1.35 "Segoe UI", Arial, sans-serif; overflow-wrap: anywhere; }
+  #printReport header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2pt solid #153f5b; padding-bottom: 2mm; }
+  #printReport header strong { font-size: 16pt; }
+  #printReport h1 { width: auto; padding: 0; border: 0; font-size: 13pt; }
+  #printReport h2, #printReport h3 { margin: 3mm 0 1mm; color: #143f5d; break-after: avoid; font-size: 11pt; }
+  .print-fields { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6mm; }
+  .print-fields section { break-inside: avoid; min-width: 0; }
+  .print-fields dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .print-fields dt, .print-fields dd { font-size: 8.5pt; padding: .65mm 0; border-bottom: .5pt solid #ced8de; color: inherit; }
+  .print-fields dd { text-align: right; font-weight: 600; }
+  #printReport p { margin: 1.5mm 0; break-inside: avoid; }
+  #printReport .print-warning { font-weight: 700; border-left: 2pt solid; padding-left: 2mm; }
+  #printReport h2 + p { break-after: avoid; }
+  #printReport table { display: table; table-layout: fixed; border-collapse: collapse; width: 100%; white-space: normal; }
+  #printReport thead { display: table-header-group; clip-path: none; position: static; height: auto; width: auto; overflow: visible; }
+  #printReport tbody { display: table-row-group; }
+  #printReport tr { display: table-row; break-inside: avoid; }
+  #printReport th, #printReport td {
+    position: static;
+    display: table-cell;
+    font: 8pt/1.25 "Segoe UI", Arial, sans-serif;
+    text-align: right;
+    padding: 1.2mm 1mm;
+    border: .5pt solid #aebcc6;
+    color: #142a39;
+  }
+  #printReport th, #printReport .print-choice td { font-weight: 700; }
+  #printReport .print-choice td { border-block: 1.5pt solid #143f5d; }
+  #printReport th:nth-child(6) { width: 17%; }
+  #printReport th:nth-child(7) { width: 14%; }
+  #printReport th:last-child { width: 11%; }
+}

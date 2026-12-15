@@ -1,0 +1,8 @@
+# Сохраняем исходный образец побайтно и фиксируем окончания строк для сборки.
+/legacy/index.html -text -diff
+/index.html text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
+*.css text eol=lf
+*.sha256 text eol=lf

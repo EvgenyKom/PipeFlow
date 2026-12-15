@@ -1,0 +1,63 @@
+import { metersToMillimeters } from '../units/length.js';
+import { number, pipeSize } from './format.js';
+import { velocityStatus } from '../reports/labels.js';
+
+export function visibleRows(result, filter, diameter) {
+  const target = diameter.trim().replace(',', '.');
+  return result.rows.filter(row => {
+    const visible = filter === 'showAll' || row.velocityAccepted
+      || (filter === 'withNearest' && result.nearestPipeIds.includes(row.pipeId));
+    return visible && (!target || String(metersToMillimeters(row.outerDiameterM)) === target);
+  });
+}
+
+function rowStatus(row, result, filter) {
+  if (row.velocityAccepted) return 'В диапазоне';
+  const fast = row.velocityMS > result.velocityRange.maxMS;
+  if (filter === 'withNearest') return fast ? 'Ближайший меньший' : 'Ближайший больший';
+  return velocityStatus(row, result);
+}
+
+export function renderTable(result) {
+  const body = document.querySelector('#rows');
+  const foot = document.querySelector('#tableFoot');
+  const count = document.querySelector('#count');
+  body.replaceChildren();
+  foot.textContent = '';
+  count.textContent = '';
+  if (!result) return;
+
+  const filter = document.querySelector('input[name=show]:checked').id;
+  const rows = visibleRows(result, filter, document.querySelector('#diameterFilter').value);
+  const passed = result.rows.filter(row => row.velocityAccepted).length;
+  count.textContent = `В диапазоне · ${passed} из ${result.rows.length}`;
+  const hidden = result.selected && !rows.some(row => row.pipeId === result.selected.pipeId);
+  foot.textContent = 'Показано ' + rows.length + (hidden ? '. Выбранная труба скрыта фильтром.' : '.');
+  if (filter === 'withNearest') foot.textContent += ' Ближайшие размеры определены по внутреннему диаметру.';
+  if (!rows.length) {
+    const cell = body.insertRow().insertCell();
+    cell.colSpan = 6;
+    cell.textContent = 'Нет типоразмеров по заданным фильтрам.';
+  }
+  for (const row of rows) {
+    const tr = body.insertRow();
+    const chosen = row.pipeId === result.selected?.pipeId;
+    tr.classList.toggle('chosen', chosen);
+    tr.classList.toggle('outside', !row.velocityAccepted);
+    const values = [pipeSize(row), number(metersToMillimeters(row.innerDiameterM), 1),
+      number(row.velocityMS, 3), number(row.velocityMargin * 100, 1), rowStatus(row, result, filter)];
+    const labels = ['Наружный × стенка, мм', 'Внутренний, мм', 'Скорость, м/с', 'Запас, %', 'Результат'];
+    for (const [index, value] of values.entries()) {
+      const cell = tr.insertCell();
+      cell.dataset.label = labels[index];
+      cell.textContent = value;
+    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.pipe = row.pipeId;
+    button.textContent = chosen ? '✓ Выбран' : 'Выбрать';
+    button.setAttribute('aria-label', 'Выбрать трубу ' + pipeSize(row) + ' мм');
+    button.setAttribute('aria-pressed', String(chosen));
+    tr.insertCell().append(button);
+  }
+}

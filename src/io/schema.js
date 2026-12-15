@@ -1,0 +1,153 @@
+import catalog from '../data/catalogs/sto-747-2014.json' with { type: 'json' };
+import velocities from '../data/velocities.json' with { type: 'json' };
+import { checkObject } from '../validation/fields.js';
+import { maxLines, maxProjects } from '../projects/workspace.js';
+import { maxFieldLength, valueFields, parseNumber } from '../projects/fields.js';
+const catalogIds = new Set([catalog.id, ...catalog.tables.map(item => item.id)]);
+const purposes = new Set(velocities.purposes.map(item => item.id));
+
+export function requireValid(condition, message = 'Неверная структура файла или значение поля.') {
+  if (!condition) throw new Error(message);
+}
+
+export function shape(value, fields, optional = []) {
+  requireValid(checkObject(value, '', fields, optional).length === 0);
+}
+
+export function text(value, limit, required = false) {
+  requireValid(typeof value === 'string' && value.length <= limit && !/[\n\r]/.test(value)
+    && (!required || value.trim().length > 0));
+}
+
+export function pipeKey(value) {
+  requireValid(value === null || (typeof value === 'string' && value.length <= 60
+    && /^\d+(?:\.\d+)?x\d+(?:\.\d+)?$/.test(value)), 'Некорректный ключ размера трубы.');
+}
+
+function identified(item) {
+  text(item.id, 100, true);
+  text(item.updatedAt, 64, true);
+  requireValid(Number.isFinite(Date.parse(item.updatedAt)), 'Некорректная дата записи.');
+}
+
+export function collection(items, limit) {
+  requireValid(Array.isArray(items) && items.length <= limit, 'Неверный список или превышено число записей.');
+  requireValid(new Set(items.map(item => item?.id)).size === items.length, 'В файле повторяются идентификаторы.');
+}
+
+// Черновик допускает незавершённый числовой ввод. Расчёт проверяет API при открытии.
+export function checkCalculation(item) {
+  shape(item, ['values', 'manualPipeId', 'atmLocked'], ['original']);
+  if (Object.hasOwn(item, 'original')) checkOriginal(item.original);
+  const v = item.values;
+  shape(v, valueFields);
+  for (const key of valueFields) {
+    requireValid(typeof v[key] === 'string' && v[key].length <= maxFieldLength,
+      'Поля расчёта должны быть строками до ' + maxFieldLength + ' символов.');
+    text(v[key], maxFieldLength);
+  }
+  requireValid(catalogIds.has(v.catalog) && purposes.has(v.purpose)
+    && ['pt', 'satSteam', 'satLiquid'].includes(v.mode)
+    && ['kgf', 'mpa', 'kpa', 'bar'].includes(v.unit), 'Неизвестны режим, назначение, единица или сортамент.');
+  requireValid(typeof item.atmLocked === 'boolean' && (!item.atmLocked || parseNumber(v.atm) === 101.325),
+    'Заблокированное атмосферное давление должно быть 101,325 кПа.');
+  pipeKey(item.manualPipeId);
+}
+
+export function checkOriginal(item) {
+  shape(item, ['application', 'version', 'inputs', 'custom'], ['system', 'manualChoice', 'atmLocked']);
+  requireValid(item.application === 'kontur' && [1, 2].includes(item.version), 'Неизвестный формат расчёта «Контур».');
+  const fields = valueFields.filter(key => key !== 'pipeSystem');
+  shape(item.inputs, fields, item.version === 1 ? ['pressureType'] : []);
+  for (const field of Object.values(item.inputs)) text(field, maxFieldLength);
+  if (item.system !== undefined) text(item.system, maxFieldLength);
+  if (item.atmLocked !== undefined) requireValid(typeof item.atmLocked === 'boolean');
+  pipeKey(item.manualChoice ?? null);
+  requireValid(Array.isArray(item.custom) && item.custom.length <= 200 && item.custom.every(validSize),
+    'Некорректные дополнительные размеры.');
+}
+
+function validSize(pair) {
+  return Array.isArray(pair) && pair.length === 2 && pair.every(Number.isFinite)
+    && pair[0] <= 100000 && pair[0] > 2 * pair[1] && pair[1] > 0;
+}
+
+function checkSummary(summary) {
+  if (summary?.legacy) {
+    shape(summary, ['legacy']);
+    const old = summary.legacy;
+    shape(old, ['temperature', 'flow', 'phase', 'size', 'velocity', 'pass', 'standard'], ['pressure', 'unit']);
+    text(old.phase, 200);
+    text(old.standard, 300);
+    if (old.pressure !== undefined) text(old.pressure, 150);
+    if (old.unit !== undefined) text(old.unit, 30);
+    requireValid(Number.isFinite(old.temperature) && Number.isFinite(old.flow) && old.flow > 0
+      && typeof old.pass === 'boolean' && (old.size === null || validSize(old.size))
+      && (old.velocity === null || Number.isFinite(old.velocity)), 'Повреждена прежняя сводка.');
+    return;
+  }
+  const versions = ['methodVersion', 'thermoVersion', 'catalogVersion', 'apiVersion'];
+  shape(summary, ['temperatureC', 'pressureAbsPa', 'flowTH', 'phase', 'pipeId', 'velocityMS',
+    'velocityAccepted', 'warnings', ...versions]);
+  for (const key of versions) text(summary[key], 80, true);
+  text(summary.phase, 200, true);
+  pipeKey(summary.pipeId);
+  requireValid([summary.temperatureC, summary.pressureAbsPa, summary.flowTH].every(Number.isFinite)
+    && summary.pressureAbsPa > 0 && summary.flowTH > 0 && typeof summary.velocityAccepted === 'boolean'
+    && (summary.pipeId === null
+      ? summary.velocityMS === null && !summary.velocityAccepted
+      : Number.isFinite(summary.velocityMS) && summary.velocityMS > 0), 'Некорректная сводка линии.');
+  requireValid(Array.isArray(summary.warnings) && summary.warnings.length <= 50);
+  for (const code of summary.warnings) text(code, 100, true);
+}
+
+function checkProject(project) {
+  shape(project, ['id', 'updatedAt', 'name', 'object', 'comment', 'activePipeId', 'draft', 'pipelines']);
+  identified(project);
+  text(project.name, 150, true);
+  text(project.object, 150);
+  text(project.comment, 500);
+  checkCalculation(project.draft);
+  checkLines(project.pipelines);
+  requireValid(project.activePipeId === null || project.pipelines.some(line => line.id === project.activePipeId),
+    'В проекте отсутствует активная линия.');
+}
+
+function checkLines(lines) {
+  collection(lines, maxLines);
+  for (const line of lines) {
+    shape(line, ['id', 'updatedAt', 'calculation', 'summary'], ['originalId']);
+    if (line.originalId !== undefined) text(line.originalId, 100, true);
+    identified(line);
+    checkCalculation(line.calculation);
+    checkSummary(line.summary);
+    if (line.summary.legacy) requireValid(line.calculation.original, 'Утерян исходный расчёт «Контура».');
+  }
+}
+
+export function checkDocument(data) {
+  requireValid(data?.version === 1, 'Неподдерживаемая версия файла PipeFlow.');
+  const header = ['application', 'version'];
+  switch (data.application) {
+    case 'pipeflow-library':
+      shape(data, [...header, 'pipelines']);
+      checkLines(data.pipelines);
+      break;
+    case 'pipeflow-calculation':
+      shape(data, [...header, 'calculation']);
+      checkCalculation(data.calculation);
+      break;
+    case 'pipeflow-project':
+      shape(data, [...header, 'project']);
+      checkProject(data.project);
+      break;
+    case 'pipeflow-workspace':
+      shape(data, [...header, 'activeProjectId', 'projects']);
+      collection(data.projects, maxProjects);
+      data.projects.forEach(checkProject);
+      requireValid(data.projects.some(item => item.id === data.activeProjectId), 'Не найден активный проект.');
+      break;
+    default: throw new Error('Неизвестный тип файла PipeFlow.');
+  }
+  return data;
+}
