@@ -69,6 +69,10 @@ export function waterSteamProperties(state) {
   const resolved = mode === 'pt'
     ? stateFromPT(temperatureK, pressureAbsPa)
     : stateFromSaturation(mode, pressureAbsPa, pressureAbsMPa);
+  if (mode === 'pt') {
+    resolved.saturationTemperatureK = pressureAbsPa <= maxSaturationPa
+      ? saturationTemperatureK(pressureAbsMPa) : null;
+  }
 
   const volume = resolved.region === 1 ? region1Volume : region2Volume;
   const specificVolumeM3Kg = volume(resolved.temperatureK, pressureAbsMPa);

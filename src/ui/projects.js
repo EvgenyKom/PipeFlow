@@ -19,7 +19,7 @@ function notice(text) {
   message('projectNotice', text);
 }
 
-export function initProjects({ form, read, sync, calculate }) {
+export function initProjects({ form, read, sync, calculate, setProject }) {
   const initial = { values: read(), manualPipeId: null, atmLocked: true };
   const blank = structuredClone(initial);
   blank.values.name = 'Новый трубопровод';
@@ -36,7 +36,6 @@ export function initProjects({ form, read, sync, calculate }) {
   function storageStatus(error, advice = 'Скачайте JSON до закрытия страницы.') {
     storageError = error;
     message('storageWarning', error && error + ' Изменения только в памяти. ' + advice);
-    byId('projectStatus').textContent = error ? 'Только в памяти' : 'Рабочая область записана в браузере';
   }
   function flush() {
     clearTimeout(timer);
@@ -56,7 +55,6 @@ export function initProjects({ form, read, sync, calculate }) {
     clearTimeout(timer);
     if (immediate) flush();
     else {
-      byId('projectStatus').textContent = 'Ожидание записи…';
       timer = setTimeout(flush, 350);
     }
   }
@@ -84,9 +82,7 @@ export function initProjects({ form, read, sync, calculate }) {
     const isDirty = dirty();
     byId('savePipe').disabled = !result;
     byId('savePipe').textContent = line?.summary.legacy ? 'Сохранить копию' : line ? 'Обновить линию' : 'Сохранить линию';
-    byId('draftState').textContent = line
-      ? isDirty ? 'В линии есть несохранённые изменения' : 'Линия в реестре'
-      : 'Новая линия · черновик';
+    byId('draftState').textContent = line && isDirty ? 'Есть несохранённые изменения' : '';
     byId('discard').hidden = !line || !isDirty;
     comparison = compareSaved(project(), result);
     message('comparison', comparison.messages.join(' '));
@@ -101,7 +97,7 @@ export function initProjects({ form, read, sync, calculate }) {
       persist();
     }
     showDraft(null);
-    return calculate(next.values, next.manualPipeId);
+    return calculate(next.values, next.manualPipeId, byId('stoOverride').checked);
   }
 
   function complete(response) {
@@ -139,6 +135,7 @@ export function initProjects({ form, read, sync, calculate }) {
   }
 
   function refresh() {
+    setProject(project());
     byId('projectSelect').replaceChildren(...state.projects.map(item =>
       new Option(item.name + ' · ' + item.pipelines.length, item.id, false, item.id === state.activeProjectId)));
     byId('projectDescription').textContent = [project().object, project().comment].filter(Boolean).join(' · ');
@@ -146,6 +143,7 @@ export function initProjects({ form, read, sync, calculate }) {
   }
 
   function activate(write = true, touch = true) {
+    byId('stoOverride').checked = false;
     const draft = project().draft;
     for (const [id, value] of Object.entries(draft.values)) form.elements.namedItem(id).value = value;
     byId('atmLocked').checked = draft.atmLocked;
@@ -266,7 +264,6 @@ export function initProjects({ form, read, sync, calculate }) {
     },
   });
   storageStatus(storageError);
-  if (!loaded.state && !storageError) byId('projectStatus').textContent = 'Автосохранение после первого изменения';
   activate(false);
   function reportContext() {
     const { name, object } = project();

@@ -6,7 +6,7 @@ import { tonnesPerHourToKgPerSecond } from '../units/flow.js';
 import { maxFieldLength, oversizedFields, parseNumber, valueFields } from '../projects/fields.js';
 export { parseNumber };
 
-export function prepareRequest(values, manualPipeId = null) {
+export function prepareRequest(values, manualPipeId = null, allowOutside = false) {
   const numbers = {};
   const errors = oversizedFields(values).map(field => ({ field, code: 'FIELD_TOO_LONG' }));
   if (errors.length) return { errors };
@@ -19,10 +19,11 @@ export function prepareRequest(values, manualPipeId = null) {
   if (errors.length) return { errors };
   if (numbers.atm <= 0) return { errors: [{ field: 'atm', code: 'INVALID_ATMOSPHERE' }] };
 
-  let pressureAbsPa;
+  let pressureAbsPa, pressureGaugePa;
   try {
+    pressureGaugePa = pressureToPa(numbers.pressure, values.unit);
     pressureAbsPa = gaugeToAbsolutePa({
-      pressureGaugePa: pressureToPa(numbers.pressure, values.unit),
+      pressureGaugePa,
       atmosphericPressurePa: pressureToPa(numbers.atm, 'kpa'),
     });
   } catch (error) {
@@ -33,7 +34,7 @@ export function prepareRequest(values, manualPipeId = null) {
   if (state.mode === 'pt') state.temperatureK = celsiusToKelvin(numbers.temp);
   return {
     request: {
-      schemaVersion: 1, state,
+      schemaVersion: 1, state, stoCheck: { pressureGaugePa, allowOutside },
       massFlowKgS: tonnesPerHourToKgPerSecond(numbers.flow),
       velocityRange: { minMS: numbers.vmin, maxMS: numbers.vmax },
       catalogId: values.catalog, purposeId: values.purpose, manualPipeId,
@@ -51,20 +52,15 @@ export function initForm(form) {
   options(fields.catalog, [catalog, ...catalog.tables]);
 
   function sync(changePurpose = false) {
-    const purpose = velocities.purposes.find(item => item.id === fields.purpose.value);
     if (changePurpose) {
+      const purpose = velocities.purposes.find(item => item.id === fields.purpose.value);
       fields.vmin.value = String(purpose.minMS).replace('.', ',');
       fields.vmax.value = String(purpose.maxMS).replace('.', ',');
     }
-    const source = purpose.id === 'custom' ? purpose.hint : 'Рекомендация · ' + purpose.hint;
-    form.querySelector('#purposeHint').textContent = source;
     const saturated = fields.mode.value !== 'pt';
     // Скрытое поле также входит в JSON. Оставляем его доступным для исправления.
     fields.temp.disabled = saturated && fields.temp.value.length <= maxFieldLength;
     form.querySelector('#temperatureField').hidden = fields.temp.disabled;
-    form.querySelector('#tempHint').textContent = saturated
-      ? 'Температура определяется по давлению насыщения.'
-      : 'От 0 до 800 °C. Область 3 IF97 не поддерживается.';
     if (fields.atm.value.length > maxFieldLength) fields.atmLocked.checked = false;
     fields.atm.disabled = fields.atmLocked.checked;
     if (fields.atm.disabled && parseNumber(fields.atm.value) !== 101.325) fields.atm.value = fields.atm.defaultValue;

@@ -1,5 +1,6 @@
 import { beforeAll, expect, test } from 'vitest';
 import { build } from 'vite';
+import { existsSync, readFileSync } from 'node:fs';
 
 let output;
 
@@ -11,6 +12,22 @@ beforeAll(async () => {
 
 test('сборка содержит только PipeFlow.html', () => {
   expect(output.map(file => file.fileName)).toEqual(['PipeFlow.html']);
+});
+
+test('локальные сканы СТО встраиваются без дублирования и перекодирования', () => {
+  const file = new URL('../../local/sto-scans.json', import.meta.url);
+  const images = existsSync(file) ? Object.values(JSON.parse(readFileSync(file, 'utf8'))).flat() : [];
+  const html = output[0].source;
+  expect(images).toHaveLength(existsSync(file) ? 10 : 0);
+  expect(html.match(/data:image\/jpeg;base64,/g) ?? []).toHaveLength(images.length);
+  for (const data of images) expect(html.includes(data)).toBe(true);
+});
+
+test('компактная сборка сохраняет справку без сканов СТО', async () => {
+  const bundle = await build({ mode: 'compact', logLevel: 'silent', build: { write: false } });
+  const html = bundle.output[0].source;
+  expect(html.includes('data:image/jpeg;base64,')).toBe(false);
+  expect(html.includes('id="catalogGroups"')).toBe(true);
 });
 
 test('в сборку вошли форма, таблица и встроенные данные расчёта', () => {

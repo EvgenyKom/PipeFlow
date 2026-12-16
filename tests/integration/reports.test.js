@@ -1,3 +1,4 @@
+import { savedReports } from '../../src/ui/projectPrint.js';
 import { expect, test } from 'vitest';
 import { localApiAdapter } from '../../src/adapters/localApiAdapter.js';
 import { reportCsv } from '../../src/io/csv.js';
@@ -8,14 +9,14 @@ import { describe } from '../../src/ui/diagnostics.js';
 import { cases } from '../fixtures/legacy/cases.json';
 import { snapshot } from '../../src/projects/workspace.js';
 
-async function calculate(input, changes = {}) {
+async function calculate(input, changes = {}, allowOutside = false) {
   const values = { ...input.inputs, catalog: 'sto-747-' + input.inputs.catalog, pipeSystem: '', ...changes };
-  const result = await localApiAdapter.calculatePipeline(prepareRequest(values, input.manualChoice).request);
+  const result = await localApiAdapter.calculatePipeline(prepareRequest(values, input.manualChoice, allowOutside).request);
   return { values, result };
 }
 
-test.each(cases.filter(row => !row.expected.error))('$id · весь сортамент и исходные данные в выдаче', async ({ input }) => {
-  const { values, result } = await calculate(input);
+test.each(cases.filter(row => !row.expected.error))('$id · весь сортамент и исходные данные в выдаче', async ({ input, id }) => {
+  const { values, result } = await calculate(input, {}, id === 'LEGACY-014');
   const original = structuredClone(result);
   const report = createReport(result, values);
   const csv = reportCsv(report);
@@ -69,8 +70,8 @@ test.each([
 ])('ENG-002 · назначение «Насыщенный пар», состояние %s %s °C', async (mode, temp, pressure, unit, phase) => {
   const input = { ...cases[0].input, manualChoice: '426x9' };
   const data = { mode, temp, pressure, unit, purpose: 'saturated', vmin: '20', vmax: '40' };
-  const { values, result } = await calculate(input, data);
-  const control = await calculate(input, { ...data, purpose: 'custom' });
+  const { values, result } = await calculate(input, data, phase === 'supercritical');
+  const control = await calculate(input, { ...data, purpose: 'custom' }, phase === 'supercritical');
   expect(result.state.phase).toBe(phase);
   expect(result.rows).toEqual(control.result.rows);
   expect(result.selected.pipeId).toBe('426x9');
@@ -101,17 +102,33 @@ test('REPORT-001 · выбор 377 × 9 за пределами скорости
   expect(reportCsv(report)).toContain('скорость вне заданного диапазона');
 });
 
-test('фильтры печати меняют только состав таблицы, проход остаётся в сводке', async () => {
-  const { values, result } = await calculate(cases[6].input);
+test('Печать проекта и одной линии сохраняет ручной выбор независимо от фильтров', async () => {
+  const pipelines = [];
+  for (const id of [0, 6]) {
+    const input = cases[id].input;
+    const { values, result } = await calculate(input, { name: 'Линия ' + id });
+    pipelines.push({ id: String(id), calculation: { values, manualPipeId: input.manualChoice }, summary: snapshot(result) });
+  }
+  const project = { name: 'Проект', pipelines };
+  const original = structuredClone(project);
+  const all = await savedReports(project, 'project', localApiAdapter);
+  expect(all.map(report => report.rows.map(row => row.pipeId))).toEqual([['426x9'], ['377x9']]);
+  expect(all[1].selection.flat()).not.toContain('Предложение');
+  expect(all[1].warnings.length).toBeGreaterThan(0);
+  expect(await savedReports(project, 'line:6', localApiAdapter)).toEqual([all[1]]);
+  expect(project).toEqual(original);
+  pipelines[1].summary.pipeId = '426x9';
+  await expect(savedReports(project, 'project', localApiAdapter)).rejects.toThrow('Линия 6');
+  pipelines[1].calculation.values.flow = '';
+  await expect(savedReports(project, 'project', localApiAdapter)).rejects.toThrow('исходные данные');
+  await expect(savedReports(project, 'line:7', localApiAdapter)).rejects.toThrow('нет выбранных');
+});
+
+test('Отсутствие выбора не подменяется строкой сортамента', async () => {
+  const { values, result } = await calculate(cases[0].input, { flow: '0.00001' });
   const report = createReport(result, values);
-  const original = reportCsv(report);
-  expect(printSelection(report, {}).rows).toHaveLength(44);
-  const limited = printSelection(report, { ids: new Set(['426x9']) });
-  expect(limited.rows.map(row => row.pipeId)).toEqual(['426x9']);
-  expect(limited.hiddenChoice).toBe(true);
-  expect(printSelection(report, { ids: new Set() })).toEqual({ rows: [], hiddenChoice: true });
-  expect(Object.fromEntries(report.selection)['Внутренний диаметр, мм']).toBe(359);
-  expect(reportCsv(report)).toBe(original);
+  expect(printSelection(report).rows).toEqual([]);
+  expect(report.rows).toHaveLength(44);
 });
 
 test('изменённые пределы скорости не приписываются справочнику', async () => {

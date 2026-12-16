@@ -37,9 +37,19 @@ test.each(cases)('$id · от строк формы до отображения 
     expect(describe(error)).not.toMatch(/undefined|Код диагностики/);
     return;
   }
-  expect(prepareRequest(data, input.manualChoice).request).toEqual({ schemaVersion: 1, ...coreInput(input) });
+  const { stoCheck, ...request } = prepareRequest(data, input.manualChoice).request;
+  expect(request).toEqual({ schemaVersion: 1, ...coreInput(input) });
+  expect(stoCheck.allowOutside).toBe(false);
+  expect(stoCheck.pressureGaugePa + parseNumber(data.atm) * 1000).toBe(request.state.pressureAbsPa);
   expect(display.failure).not.toHaveBeenCalled();
   const [result] = display.success.mock.calls[0];
+  if (id === 'LEGACY-014') {
+    expect(result.sto.blocked).toBe(true);
+    expect(result.rows).toEqual([]);
+    await calculate(data, input.manualChoice, true);
+    expect(display.success.mock.calls[1][0].nearestPipeIds).toEqual(expected.nearest);
+    return;
+  }
   expect(result.selected?.pipeId ?? null).toBe(expected.selected);
   expect(result.selectionMode).toBe(expected.manual ? 'manual' : 'automatic');
   expect(result.nearestPipeIds).toEqual(expected.nearest);

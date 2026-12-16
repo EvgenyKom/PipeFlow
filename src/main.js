@@ -13,7 +13,7 @@ const byId = id => document.getElementById(id);
 const form = byId('parameters');
 const { sync, read } = initForm(form);
 let result = null;
-const setReport = initReportActions(() => projects.reportContext());
+const { setReport, setProject } = initReportActions(() => projects.reportContext(), localApiAdapter);
 initReference();
 
 byId('launch').textContent = location.protocol === 'file:' ? 'Автономный режим' : 'Веб-режим';
@@ -35,27 +35,34 @@ const calculate = createCalculation(localApiAdapter, {
   },
   failure(errors) {
     clear();
+    byId('stoOverride').checked = false;
     byId('status').textContent = '';
     diagnostics(byId('error'), errors, form);
   },
   success(response, values) {
     renderResult(response, values);
     renderTable(response);
-    diagnostics(byId('warnings'), response.warnings);
+    diagnostics(byId('warnings'), response.warnings.filter(item => !['STO_BLOCKED', 'STO_OVERRIDE'].includes(item.code)));
     byId('status').textContent = '';
-    projects.complete(response);
-    setReport(response, values);
+    if (!response.sto?.blocked) {
+      projects.complete(response);
+      setReport(response, values);
+    }
     result = response;
   },
 });
 
 sync();
-const projects = initProjects({ form, read, sync, calculate });
+const projects = initProjects({ form, read, sync, calculate, setProject });
 
 function update(event) {
+  if (['pressure', 'unit', 'atm', 'atmLocked', 'temp', 'mode', 'catalog'].includes(event.target.id)) {
+    byId('stoOverride').checked = false;
+  }
   sync(event.target.id === 'purpose');
   projects.recalculate();
 }
+byId('stoOverride').onchange = () => projects.recalculate();
 form.addEventListener('input', event => {
   if (event.target.type === 'text') update(event);
 });

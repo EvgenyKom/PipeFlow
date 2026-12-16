@@ -54,6 +54,7 @@ export function snapshot(result) {
 }
 
 export function saveLine(project, result) {
+  if (result?.sto?.blocked) throw new Error('Подбор приостановлен из-за ограничений СТО.');
   if (!result?.ok || !project.draft.values.name.trim()) {
     throw new Error('Укажите название линии и исправьте ошибки расчёта.');
   }

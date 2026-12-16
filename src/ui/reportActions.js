@@ -1,33 +1,84 @@
-import { createReport } from '../reports/report.js';
+import { createReport, printSelection } from '../reports/report.js';
 import { renderPrint } from '../reports/print.js';
 import { reportCsv } from '../io/csv.js';
 import { downloadText } from './download.js';
-import { visibleRows } from './table.js';
+import { savedReports, PrintConfirmation } from './projectPrint.js';
 import './styles/reports.css';
 
 const byId = id => document.getElementById(id);
 
-function printScope(result) {
-  if (byId('printScope').value === 'all') return { label: 'Все проверенные размеры' };
-  const filter = document.querySelector('input[name=show]:checked');
-  const diameter = byId('diameterFilter').value.trim();
-  const ids = new Set(visibleRows(result, filter.id, diameter).map(row => row.pipeId));
-  const label = 'Фильтр «' + filter.labels[0].textContent.trim() + '»'
-    + (diameter ? ' · наружный диаметр ' + diameter + ' мм' : '');
-  return { ids, label };
-}
-
-export function initReportActions(getContext) {
+export function initReportActions(getContext, adapter) {
   const print = byId('print');
   const csv = byId('csv');
   const target = byId('printReport');
   const status = byId('exportStatus');
+  const scope = byId('printScope');
+  const printLimits = byId('printLimits');
+  const printOverride = byId('printOverride');
   let current = null;
+  let saved = null;
+  let revision = 0;
+
+  function setProject(project) {
+    revision++;
+    printLimits.hidden = true;
+    printOverride.checked = false;
+    saved = null;
+    target.replaceChildren();
+    status.hidden = true;
+    print.disabled = !current;
+    const all = new Option('Все линии проекта (' + project.pipelines.length + ')', 'project');
+    all.disabled = !project.pipelines.length;
+    scope.replaceChildren(new Option('Текущий расчёт', 'current'), all);
+    project.pipelines.forEach(({ id, calculation }, i) => {
+      const { name, pipeSystem } = calculation.values;
+      scope.add(new Option((i + 1) + '. ' + [name, pipeSystem].filter(Boolean).join(' · '), 'line:' + id));
+    });
+    async function prepareSaved() {
+      const token = ++revision;
+      saved = null;
+      target.replaceChildren();
+      status.hidden = true;
+      if (scope.value === 'current') {
+        print.disabled = !current;
+        return;
+      }
+      print.disabled = true;
+      notify('Подготовка сохранённых линий…');
+      try {
+        const reports = await savedReports(project, scope.value, adapter, printOverride.checked);
+        if (token !== revision) return;
+        saved = reports;
+        print.disabled = false;
+        notify('К печати — ' + saved.length + '. Использованы сохранённые данные без изменений черновика.');
+      } catch (error) {
+        if (token !== revision) return;
+        if (error instanceof PrintConfirmation) {
+          byId('printReasons').replaceChildren(...error.reasons.map(reason => {
+            const item = document.createElement('li');
+            item.textContent = reason;
+            return item;
+          }));
+          printLimits.hidden = false;
+          status.hidden = true;
+        } else notify(error.message || 'Не удалось подготовить отчёт.');
+      }
+    }
+    scope.onchange = () => {
+      printLimits.hidden = true;
+      printOverride.checked = false;
+      return prepareSaved();
+    };
+    printOverride.onchange = prepareSaved;
+  }
 
   function setResult(result, values) {
-    current = result?.ok ? { result, values } : null;
-    print.disabled = csv.disabled = !current;
-    status.hidden = true;
+    current = result?.ok && !result.sto?.blocked ? { result, values } : null;
+    csv.disabled = !current;
+    if (scope.value === 'current') {
+      print.disabled = !current;
+      status.hidden = true;
+    }
     target.replaceChildren();
   }
 
@@ -52,9 +103,12 @@ export function initReportActions(getContext) {
 
   function preparePrint() {
     target.textContent = 'Для печати исправьте ошибки и дождитесь завершения расчёта.';
-    if (!current) return false;
+    if (print.disabled) {
+      if (scope.value !== 'current') target.textContent = 'Отчёт по сохранённым линиям не готов.';
+      return false;
+    }
     try {
-      renderPrint(target, report(), printScope(current.result));
+      renderPrint(target, saved ?? [printSelection(report())]);
       return true;
     } catch {
       target.textContent = 'Не удалось подготовить печатное представление расчёта.';
@@ -66,5 +120,5 @@ export function initReportActions(getContext) {
   print.onclick = () => { if (preparePrint()) window.print(); };
   window.addEventListener('beforeprint', preparePrint);
   window.addEventListener('afterprint', () => target.replaceChildren());
-  return setResult;
+  return { setReport: setResult, setProject };
 }

@@ -36,7 +36,7 @@ export function renderLibrary(project, open, remove) {
     button.onclick = () => open(line);
     const info = document.createElement('div');
     const saved = priorValues(line.summary);
-    const prefix = line.summary.legacy ? 'Архив «Контура»' : 'Сохранено';
+    const prefix = line.summary.legacy ? 'Архив' : 'Сохранено';
     info.textContent = [
       prefix, number(saved.temperatureC, 1) + ' °C', values.pressure + ' ' + units[values.unit] + ' изб.',
       number(saved.flowTH) + ' т/ч', summaryLabel(line.summary),
@@ -64,9 +64,11 @@ function versionLabel(summary) {
 export function compareSaved(project, result) {
   const line = activeLine(project);
   const { original, manualPipeId } = project.draft;
+  const missing = Boolean(manualPipeId && result?.selectionMode === 'automatic');
+  const edited = line && !sameInput(line.calculation, project.draft);
   const messages = [];
-  if (original) {
-    messages.push('Исходный расчёт «Контур» v' + original.version + ' · набор ' + original.inputs.catalog
+  if (original && !edited) {
+    messages.push('Исходный расчёт v' + original.version + ' · набор ' + original.inputs.catalog
       + ' · ручной выбор ' + size(original.manualChoice) + '.');
     if (original.inputs.pressureType === 'absolute') {
       messages.push('Исходное абсолютное давление ' + original.inputs.pressure + ' '
@@ -76,20 +78,20 @@ export function compareSaved(project, result) {
       messages.push('Исторические размеры сохранены в архиве. Пересчёт использует действующий сортамент.');
     }
   }
-  const changed = line && result ? differences(line, result) : [];
-  const mismatch = changed.length > 0 && sameInput(line.calculation, project.draft);
-  if (line && (line.summary.legacy || changed.length)) {
+  const changed = line && !edited && result ? differences(line, result) : [];
+  const mismatch = changed.length > 0;
+  const versionsChanged = changed.includes('версии');
+  if (mismatch) {
+    messages.push('При тех же исходных данных пересчёт отличается от сохранённой сводки.');
     messages.push('Сводка реестра · ' + summaryLabel(line.summary) + '.');
-    if (changed.length) {
-      messages.push(versionLabel(line.summary), 'Отличия от пересчёта — ' + changed.join(', ') + '.');
-    }
+    if (versionsChanged || line.summary.legacy) messages.push(versionLabel(line.summary));
+    messages.push('Различаются следующие параметры — ' + changed.join(', ') + '.');
   }
-  const missing = Boolean(manualPipeId && result?.selectionMode === 'automatic');
   if (missing) messages.push('Прежний размер ' + size(manualPipeId) + ' отсутствует. Замена требует подтверждения.');
   if (messages.length && result) {
     const current = snapshot(result);
     messages.push('Текущий пересчёт · ' + summaryLabel(current) + '.');
-    if (changed.length) messages.push(versionLabel(current));
+    if (versionsChanged) messages.push(versionLabel(current));
   }
   return { missing, mismatch, messages };
 }

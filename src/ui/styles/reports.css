@@ -6,7 +6,7 @@
   gap: 10px;
 }
 .report-tools label { margin-left: auto; color: var(--muted); }
-.report-tools select { width: auto; }
+.report-tools select { width: auto; max-width: min(250px, 60vw); text-overflow: ellipsis; }
 .report-tools button:disabled, #savePipe:disabled { opacity: .55; cursor: not-allowed; }
 #exportStatus { color: var(--muted); font-size: 13px; }
 #referenceDialog {
@@ -19,6 +19,7 @@
   overflow: hidden;
 }
 #referenceDialog[open] { display: flex; flex-direction: column; }
+#referenceDialog:has(#sizes:not([hidden]) .scan-view) { width: min(94%, 960px); }
 #referenceDialog::backdrop { background: #102c4673; }
 #referenceDialog header { padding: 16px 22px; justify-content: space-between; }
 #referenceDialog nav { padding: 0 22px 14px; border-bottom: 1px solid var(--line); }
@@ -29,6 +30,34 @@
 #referenceBody p, #referenceBody details { margin-top: 10px; }
 #referenceBody details { font-size: inherit; }
 #referenceBody summary { font-weight: 600; }
+#catalogGroups > details { position: relative; }
+#catalogGroups .scan-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 0;
+  background: #f1f7fb;
+  font-size: 13px;
+}
+.scan-tools button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+.scan-view { overflow: auto; background: white; border: 1px solid var(--line); border-radius: 6px; }
+.scan-strip { overflow: hidden; width: 100%; }
+.scan-strip img { display: block; width: 100%; }
+.scan-view.zoomed { max-height: 55vh; }
+.scan-view.zoomed .scan-strip { width: max(150%, 960px); }
+/* Список размеров доступен также без чтения сканов. */
+#referenceBody .scan-view + ul {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 #referenceBody dl { display: grid; grid-template-columns: 1fr auto; margin: 12px 0; }
 #referenceBody dt, #referenceBody dd { padding: 7px 4px; border-bottom: 1px solid var(--line); color: var(--ink); }
 #referenceBody dd { font-weight: 600; text-align: right; white-space: nowrap; }
@@ -56,6 +85,7 @@
   html, body { background: white; color: #172c3a; margin: 0; }
   body > :not(#printReport), dialog::backdrop { display: none !important; }
   #printReport { display: block; font: 9pt/1.35 "Segoe UI", Arial, sans-serif; overflow-wrap: anywhere; }
+  #printReport > article + article { break-before: page; }
   #printReport header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2pt solid #153f5b; padding-bottom: 2mm; }
   #printReport header strong { font-size: 16pt; }
   #printReport h1 { width: auto; padding: 0; border: 0; font-size: 13pt; }

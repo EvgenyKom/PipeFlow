@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { waterSteamProperties, ThermoError } from '../../src/thermo/waterSteam.js';
-import { boundary23PressurePa } from '../../src/thermo/if97/boundaries.js';
+import { boundary23PressurePa, maxSaturationPa } from '../../src/thermo/if97/boundaries.js';
 import { saturationPressureMPa, saturationTemperatureK } from '../../src/thermo/if97/saturation.js';
 import ref from '../fixtures/if97/reference.json';
 
@@ -19,6 +19,18 @@ test.each(ref.volume)('IAPWS, табл. $table · $temperatureK К и $pressureA
   expect(result.region).toBe(row.region);
   expect(Math.abs(result.specificVolumeM3Kg / row.expectedM3Kg - 1)).toBeLessThanOrEqual(1e-8);
   expect(result.densityKgM3 * result.specificVolumeM3Kg).toBeCloseTo(1, 14);
+});
+
+test.each(ref.saturationTemperature)('Температура насыщения в режиме P–T при $pressureAbsMPa МПа абс.', row => {
+  for (const temperatureK of [300, 700]) {
+    expect(pt(temperatureK, row.pressureAbsMPa * 1e6).saturationTemperatureK).toBeCloseTo(row.expectedK, 5);
+  }
+});
+
+test('Справочная температура ограничена диапазоном насыщения приложения', () => {
+  expect(pt(300, maxSaturationPa).saturationTemperatureK).toBeCloseTo(623.15, 6);
+  expect(pt(300, maxSaturationPa + 1).saturationTemperatureK).toBeNull();
+  expect(pt(800, 25e6).saturationTemperatureK).toBeNull();
 });
 
 test.each(ref.saturationPressure)('IAPWS, табл. 35 · $temperatureK К', row => {

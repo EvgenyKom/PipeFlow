@@ -37,14 +37,16 @@ export function renderTable(result) {
   if (!rows.length) {
     const cell = body.insertRow().insertCell();
     cell.colSpan = 6;
-    cell.textContent = 'Нет типоразмеров по заданным фильтрам.';
+    cell.textContent = result.sto?.blocked && !result.rows.length
+      ? 'Подбор приостановлен из-за ограничений СТО.' : 'Нет типоразмеров по заданным фильтрам.';
   }
   for (const row of rows) {
     const tr = body.insertRow();
     const chosen = row.pipeId === result.selected?.pipeId;
     tr.classList.toggle('chosen', chosen);
     tr.classList.toggle('outside', !row.velocityAccepted);
-    const values = [pipeSize(row), number(metersToMillimeters(row.innerDiameterM), 1),
+    const outside = result.sto?.excludedIds.includes(row.pipeId);
+    const values = [pipeSize(row) + (outside ? ' · вне условий СТО' : ''), number(metersToMillimeters(row.innerDiameterM), 1),
       number(row.velocityMS, 3), number(row.velocityMargin * 100, 1), rowStatus(row, result, filter)];
     const labels = ['Наружный × стенка, мм', 'Внутренний, мм', 'Скорость, м/с', 'Запас, %', 'Результат'];
     for (const [index, value] of values.entries()) {

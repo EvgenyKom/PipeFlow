@@ -1,6 +1,7 @@
 import { pressureFromPa } from '../units/pressure.js';
 import { number } from './format.js';
 import { warningMessages } from '../reports/labels.js';
+import { generalMessage } from '../reports/sto.js';
 import { maxFieldLength } from '../projects/fields.js';
 
 const inputIds = {
@@ -35,6 +36,7 @@ const messages = {
 };
 
 export function describe({ code, field, details }) {
+  if (code === 'STO_LIMIT') return generalMessage(details);
   const id = inputIds[field] ?? field;
   if (code === 'PRESSURE_OUT_OF_RANGE' && details?.minPressurePa && details?.maxPressurePa) {
     return 'Абсолютное давление должно быть от ' + number(pressureFromPa(details.minPressurePa, 'mpa'), 9)

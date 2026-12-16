@@ -1,4 +1,4 @@
-import { columns, printSelection } from './report.js';
+import { columns } from './report.js';
 import { number } from '../ui/format.js';
 
 function element(tag, text = '') {
@@ -40,7 +40,7 @@ function pipeTable(rows) {
   return table;
 }
 
-export function renderPrint(target, report, scope) {
+function printPage(report) {
   const header = element('header');
   header.append(element('strong', 'PipeFlow'), element('h1', 'Предварительный подбор по скорости'));
   const groups = element('div');
@@ -55,12 +55,16 @@ export function renderPrint(target, report, scope) {
   }
   for (const text of [...report.comparison, ...report.limitations]) content.push(element('p', text));
   content.push(element('p', report.versions.map(([key, value]) => key + ' ' + value).join(' · ')));
-  const { rows, hiddenChoice } = printSelection(report, scope);
-  content.push(element('h2', 'Типоразмеры · ' + rows.length + ' из ' + report.rows.length));
-  content.push(element('p', scope.label + '. Запас указан до верхнего предела скорости.'));
-  if (hiddenChoice) {
-    content.push(element('p', 'Выбранная труба скрыта фильтром. Её параметры приведены в сводке.'));
+  if (report.rows.length) {
+    content.push(element('h2', 'Выбранный типоразмер'), pipeTable(report.rows));
+  } else {
+    content.push(element('p', 'Типоразмер не выбран.'));
   }
-  content.push(rows.length ? pipeTable(rows) : element('p', 'Нет типоразмеров по заданным фильтрам.'));
-  target.replaceChildren(...content);
+  const page = element('article');
+  page.append(...content);
+  return page;
+}
+
+export function renderPrint(target, reports) {
+  target.replaceChildren(...reports.map(printPage));
 }

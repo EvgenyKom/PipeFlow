@@ -5,12 +5,12 @@ export function createCalculation(adapter, display) {
   let revision = 0;
   let manualPipeId = null;
 
-  return async function calculate(values, choice = manualPipeId) {
+  return async function calculate(values, choice = manualPipeId, allowOutside = false) {
     const current = ++revision;
     manualPipeId = choice;
     display.pending();
     try {
-      const { request, errors } = prepareRequest(values, choice);
+      const { request, errors } = prepareRequest(values, choice, allowOutside);
       if (errors) return display.failure(errors);
       const result = await adapter.calculatePipeline(request);
       if (current !== revision) return;

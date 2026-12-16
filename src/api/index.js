@@ -1,4 +1,5 @@
 import { calculatePipeline as calculate } from '../core/calculatePipeline.js';
+import { generalLimits } from '../core/stoLimits.js';
 import { NumericRangeError } from '../core/flow.js';
 import { ThermoError } from '../thermo/waterSteam.js';
 import { diagnostic, errorCodes } from '../validation/errorCodes.js';
@@ -23,7 +24,13 @@ export function calculatePipeline(request) {
   } catch (error) {
     if (error instanceof ThermoError) {
       const field = error.field === 'state' ? 'state' : 'state.' + error.field;
-      return failure([diagnostic(error.code, field, error.details)]);
+      const failures = [diagnostic(error.code, field, error.details)];
+      if (request.stoCheck) {
+        const general = generalLimits(request.stoCheck.pressureGaugePa,
+          request.state.mode === 'pt' ? request.state.temperatureK : undefined);
+        if (general.pressure || general.temperature) failures.push(diagnostic('STO_LIMIT', 'catalogId', general));
+      }
+      return failure(failures);
     }
     if (error instanceof NumericRangeError) {
       return failure([diagnostic(errorCodes.numericRange, 'request')]);

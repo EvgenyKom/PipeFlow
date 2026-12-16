@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNiAzNiIgd2lkdGg9IjM2IiBoZWlnaHQ9IjM2IiBmaWxsPSJub25lIiBzdHJva2U9IiMxMTY5OWQiIGFyaWEtaGlkZGVuPSJ0cnVlIj4KICAgICAgICAgIDxjaXJjbGUgY3g9IjE4IiBjeT0iMTgiIHI9IjE1IiBzdHJva2Utd2lkdGg9IjUiLz4KICAgICAgICAgIDxwYXRoIGQ9Ik03IDE3cTUtNiAxMS0ydDExLTJNNyAyM3E1LTYgMTEtMnQxMS0yIiBzdHJva2Utd2lkdGg9IjMiLz4KICAgICAgICA8L3N2Zz4=">
   <title>PipeFlow — подбор диаметра трубопровода</title>
   <script type="module" src="./src/main.js"></script>
 </head>
@@ -10,7 +11,7 @@
   <header class="top">
     <div class="wrap bar">
       <div class="brand">
-        <svg viewBox="0 0 36 36" width="36" height="36" fill="none" stroke="currentColor" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="48" height="48" fill="none" stroke="currentColor" aria-hidden="true">
           <circle cx="18" cy="18" r="15" stroke-width="5"/>
           <path d="M7 17q5-6 11-2t11-2M7 23q5-6 11-2t11-2" stroke-width="3"/>
         </svg>PipeFlow
@@ -79,14 +80,12 @@
       <h2><svg class="icon" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>Параметры линии</h2>
       <div class="storage-note">
         <p id="draftState"></p>
-        <p id="projectStatus" role="status"></p>
         <button type="button" id="discard" hidden>Вернуть сохранённую линию</button>
       </div>
       <div class="fields">
         <label>Система / раздел проекта<input id="pipeSystem" maxlength="150" placeholder="Например, теплоснабжение"></label>
         <label>Название линии<input id="name" maxlength="150" value="Обратная сетевая вода"></label>
-        <label>Назначение трубопровода<select id="purpose" aria-describedby="purposeHint"></select></label>
-        <small id="purposeHint"></small>
+        <label>Назначение трубопровода<select id="purpose"></select></label>
         <div class="pair">
           <label>Мин. скорость, м/с<input id="vmin" inputmode="decimal" value="2"></label>
           <label>Макс. скорость, м/с<input id="vmax" inputmode="decimal" value="3"></label>
@@ -102,18 +101,16 @@
           </select>
         </label>
         <div class="pair">
-          <label id="temperatureField">Температура, °C<input id="temp" inputmode="decimal" value="70" aria-describedby="tempHint"></label>
+          <label id="temperatureField">Температура, °C<input id="temp" inputmode="decimal" value="70"></label>
           <label>Массовый расход, т/ч<input id="flow" inputmode="decimal" value="1300"></label>
         </div>
-        <small id="tempHint"></small>
         <div class="pair pressure">
           <label>Рабочее давление (изб.)<input id="pressure" inputmode="decimal" value="4"></label>
-          <label>Единица<select id="unit" aria-describedby="unitHint">
+          <label>Единица<select id="unit">
             <option value="kgf">кгс/см²</option><option value="mpa">МПа</option>
             <option value="bar">бар</option><option value="kpa">кПа</option>
           </select></label>
         </div>
-        <small id="unitHint">Смена единицы сохраняет введённое число.</small>
         <details id="atmDetails">
           <summary id="atmSummary">Атмосферное давление</summary>
           <label class="lock"><input id="atmLocked" type="checkbox" checked>Использовать 101,325 кПа</label>
@@ -134,15 +131,23 @@
         </button>
         <label>Печать
           <select id="printScope">
-            <option value="all">Все размеры</option>
-            <option value="filtered">По фильтрам</option>
+            <option value="current">Текущий расчёт</option>
           </select>
         </label>
         <button id="print" disabled><svg class="icon" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Печать / PDF</button>
       </div>
       <p id="exportStatus" role="status" hidden></p>
+      <div id="printLimits" class="sto-note" hidden>
+        <strong>Печать сохранённых линий за пределами условий СТО</strong>
+        <ul id="printReasons"></ul>
+        <label class="lock"><input id="printOverride" type="checkbox" autocomplete="off">Использовать сортамент вне условий СТО для печати перечисленных линий</label>
+      </div>
       <div id="error" role="alert" hidden></div>
       <div id="status" role="status">Подготовка расчёта…</div>
+      <div id="stoNotice" class="sto-note" hidden>
+        <div role="status"><strong id="stoTitle"></strong><p id="stoReasons"></p></div>
+        <label class="lock"><input id="stoOverride" type="checkbox" autocomplete="off" aria-describedby="stoReasons">Использовать сортамент за пределами условий СТО для предварительного подбора</label>
+      </div>
       <div id="warnings" role="status" hidden></div>
       <div id="comparison" role="status" hidden></div>
       <div class="panel" id="result" hidden>
@@ -221,9 +226,7 @@
       </section>
       <aside class="limits">
         <svg class="icon" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/></svg>
-        <div>Предварительный подбор по скорости для одного режима. Прочность, потери давления и применимость материала и стенки к рабочим условиям не проверены.
-          <p>Геометрия из «Контура» 2.7 по СТО 79814898 747-2014. Сверка с первоисточником не завершена.</p>
-        </div>
+        <div>Геометрия по СТО 79814898 747-2014.</div>
       </aside>
     </section>
   </main>
@@ -252,13 +255,13 @@
       </section>
       <section id="speeds" hidden>
         <h3>Рекомендуемые скорости</h3>
-        <p>Ориентиры перенесены из «Контура» 2.7. Выбор назначения в форме задаёт начальные пределы. Их можно изменить вручную. Для «Своего диапазона» пределы определяет пользователь.</p>
+        <p>Выбор назначения в форме задаёт начальные пределы. Их можно изменить вручную. Для «Своего диапазона» пределы определяет пользователь.</p>
         <div id="speedGroups"></div>
       </section>
       <section id="sizes" hidden>
-        <h3>Наружный диаметр × стенка, мм</h3>
+        <h3>Сортамент труб</h3>
         <p id="catalogSource"></p>
-        <p>В общем наборе одинаковые пары объединены. Названия наборов воспроизводят обозначения формы «Контура» 2.7. Условия применения каждой трубы проверяются отдельно.</p>
+        <p>В общем наборе размер доступен, если условия выполняются хотя бы для одной его таблицы. При подтверждении выхода за ограничения доступны все размеры выбранного набора. Это не подтверждает применимость трубы.</p>
         <div id="catalogGroups"></div>
       </section>
     </div>

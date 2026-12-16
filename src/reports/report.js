@@ -6,6 +6,7 @@ import { metersToMillimeters } from '../units/length.js';
 import { pressureFromPa } from '../units/pressure.js';
 import { kelvinToCelsius } from '../units/temperature.js';
 import { phases, pressureUnits, velocityStatus, warningMessages } from './labels.js';
+import { stoMessage } from './sto.js';
 
 const modes = { pt: 'По температуре и давлению', satLiquid: 'Насыщенная вода', satSteam: 'Насыщенный пар' };
 const size = row => row ? row.pipeId.replace('x', ' × ').replaceAll('.', ',') + ' мм' : 'Нет выбора';
@@ -25,7 +26,8 @@ function pipeRow(row, result) {
     cells: [
       metersToMillimeters(row.outerDiameterM), metersToMillimeters(row.wallThicknessM),
       metersToMillimeters(row.innerDiameterM), row.velocityMS, row.velocityMargin * 100,
-      velocityStatus(row, result), selection, row.tableNumbers.join(', '),
+      velocityStatus(row, result), selection, row.tableNumbers.join(', ')
+        + (result.sto?.excludedIds.includes(row.pipeId) ? ' · вне условий СТО' : ''),
     ],
   };
 }
@@ -33,6 +35,7 @@ function pipeRow(row, result) {
 // Числа остаются без экранного округления. Источник строк — выполненный расчёт.
 export function createReport(result, values, context = {}) {
   if (!result?.ok) throw new Error('Для отчёта нужен успешный расчёт.');
+  if (result.sto?.blocked) throw new Error('Подбор приостановлен из-за ограничений СТО.');
   const { state, selected, velocityRange, diameterRange } = result;
   const purpose = velocities.purposes.find(item => item.id === result.purposeId);
   const set = [catalog, ...catalog.tables].find(item => item.id === result.catalogId);
@@ -71,10 +74,14 @@ export function createReport(result, values, context = {}) {
     ['Запас до верхнего предела, %', selected ? selected.velocityMargin * 100 : '—', 1],
   ];
   const warnings = result.warnings.map(item => warningMessages[item.code] ?? item.code);
+  if (result.sto?.excludedIds.length) {
+    const note = result.sto.override ? '' : ' Исключено типоразмеров — ' + result.sto.excludedIds.length + '.';
+    warnings.push(stoMessage(result.sto) + note);
+  }
   if (!result.proposed) warnings.push('В выбранном сортаменте нет трубы в заданном диапазоне скорости.');
   const limitations = [
     'Предварительный подбор по скорости для одного режима. Прочность, потери давления и применимость материала и стенки к рабочим условиям не проверены.',
-    'Геометрия из «Контура» 2.7 по СТО 79814898 747-2014. Сверка с первоисточником не завершена.',
+    'Геометрия по СТО 79814898 747-2014. Сверка с первоисточником не завершена.',
   ];
   const versions = [
     ['Методика', result.methodVersion], ['Свойства', state.thermoVersion],
@@ -86,8 +93,10 @@ export function createReport(result, values, context = {}) {
   };
 }
 
-export function printSelection(report, scope) {
-  const rows = scope.ids ? report.rows.filter(row => scope.ids.has(row.pipeId)) : report.rows;
-  const hiddenChoice = report.rows.some(row => row.chosen) && !rows.some(row => row.chosen);
-  return { rows, hiddenChoice };
+export function printSelection(report) {
+  return {
+    ...report,
+    selection: report.selection.filter(([label]) => label !== 'Предложение'),
+    rows: report.rows.filter(row => row.chosen),
+  };
 }

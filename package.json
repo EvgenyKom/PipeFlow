@@ -7,6 +7,7 @@
     "dev": "vite",
     "test": "vitest run",
     "test:legacy": "node tests/check-baseline.mjs",
+    "reference:prepare": "node scripts/prepareStoScans.mjs",
     "build": "vite build"
   },
   "devDependencies": {

@@ -3,6 +3,7 @@ import velocities from '../data/velocities.json' with { type: 'json' };
 import { waterSteamProperties } from '../thermo/waterSteam.js';
 import { calculateVolumeFlow } from './flow.js';
 import { selectPipe } from './pipeSelection.js';
+import { checkCatalog } from './stoLimits.js';
 
 // Для насыщенного пара действует отдельная проверка состояния (ENG-002).
 const steamPurposes = new Set([
@@ -12,7 +13,7 @@ const steamPurposes = new Set([
 
 function pipelineWarnings(purposeId, state, selection, manualPipeId) {
   const warnings = [];
-  if (manualPipeId !== null && selection.selectionMode !== 'manual') {
+  if (manualPipeId !== null && selection.selectionMode === 'automatic') {
     warnings.push({ code: 'MANUAL_PIPE_NOT_FOUND', field: 'manualPipeId', details: { manualPipeId } });
   }
   if (purposeId === 'saturated') {
@@ -29,7 +30,7 @@ function pipelineWarnings(purposeId, state, selection, manualPipeId) {
 }
 
 // Один режим. Состояние в К и Па абс., расход в кг/с, пределы в м/с.
-export function calculatePipeline({ state, massFlowKgS, velocityRange, purposeId, catalogId, manualPipeId = null }) {
+export function calculatePipeline({ state, massFlowKgS, velocityRange, purposeId, catalogId, manualPipeId = null, stoCheck }) {
   if (!velocities.purposes.some(p => p.id === purposeId)) {
     throw new RangeError('Неизвестное назначение трубопровода.');
   }
@@ -40,7 +41,17 @@ export function calculatePipeline({ state, massFlowKgS, velocityRange, purposeId
   const properties = waterSteamProperties(state);
   const volumeFlowM3S = calculateVolumeFlow(massFlowKgS, properties.specificVolumeM3Kg);
   const { minMS, maxMS } = velocityRange;
-  const selection = selectPipe(getCatalogPipes(catalogId), volumeFlowM3S, { minMS, maxMS }, manualPipeId);
+  const pipes = getCatalogPipes(catalogId);
+  // Запросы API 0.1 содержат только абсолютное давление. Избыточное не угадываем.
+  const checked = stoCheck && checkCatalog(pipes, properties.temperatureK, stoCheck, manualPipeId);
+  const selection = selectPipe(checked?.pipes ?? pipes, volumeFlowM3S, { minMS, maxMS }, manualPipeId);
+  if (checked?.status.blocked) {
+    selection.selected = null;
+    selection.selectionMode = 'blocked';
+  }
+  const warnings = pipelineWarnings(purposeId, properties, selection, manualPipeId);
+  if (checked?.status.blocked) warnings.push({ code: 'STO_BLOCKED', field: 'catalogId' });
+  if (checked?.status.override) warnings.push({ code: 'STO_OVERRIDE', field: 'catalogId' });
 
   return {
     methodVersion: 'legacy-2.7',
@@ -54,6 +65,7 @@ export function calculatePipeline({ state, massFlowKgS, velocityRange, purposeId
     manualPipeId,
     ...selection,
     applicability: 'notVerified',
-    warnings: pipelineWarnings(purposeId, properties, selection, manualPipeId),
+    ...(checked && { sto: checked.status }),
+    warnings,
   };
 }

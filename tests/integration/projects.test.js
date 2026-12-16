@@ -81,6 +81,30 @@ test('DATA-004 · историческая сводка не подменяет 
   expect(changed.summary.legacy.velocity).toBe(123);
 });
 
+test('DATA-004 · правки линии не вызывают сравнения, отсутствие размера видно всегда', async () => {
+  const project = activeProject(sample());
+  saveLine(project, await calculate(project.draft));
+  project.draft.values.flow = '650';
+  expect(compareSaved(project, await calculate(project.draft))).toEqual({
+    messages: [], missing: false, mismatch: false,
+  });
+  project.draft.manualPipeId = '377x50';
+  const missing = compareSaved(project, await calculate(project.draft));
+  expect(missing.missing).toBe(true);
+  expect(missing.messages.join(' ')).toContain('377 × 50 мм отсутствует');
+});
+
+test('DATA-004 · при тех же данных сравниваются результаты без повтора одинаковых версий', async () => {
+  const project = activeProject(sample());
+  const result = await calculate(project.draft);
+  saveLine(project, result);
+  activeLine(project).summary.velocityMS = 123;
+  const comparison = compareSaved(project, result);
+  expect(comparison.mismatch).toBe(true);
+  expect(comparison.messages.join(' ')).toMatch(/123,000 м\/с.*скорость.*Текущий пересчёт/);
+  expect(comparison.messages.join(' ')).not.toMatch(/Методика|API/);
+});
+
 test('DATA-004 · разные версии методики видны и при совпадении чисел', async () => {
   const project = activeProject(sample());
   const result = await calculate(project.draft);

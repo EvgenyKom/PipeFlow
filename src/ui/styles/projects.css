@@ -3,6 +3,16 @@
 .picker { flex: 1 1 270px; font-size: 15px; }
 .picker select { flex: 1 1 160px; }
 .project-bar button, .tools button { min-height: 38px; }
+#manage::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin: 0 3px 4px 5px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#manage[aria-expanded="true"]::after { transform: translateY(4px) rotate(225deg); }
 #registry, #transfers { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .tools { margin: 8px 0 14px; }
 .tools:last-child { margin-bottom: 0; }

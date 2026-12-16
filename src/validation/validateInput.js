@@ -24,10 +24,23 @@ export function validateInput(request) {
   if (isRecord(request) && Object.hasOwn(request, 'schemaVersion') && request.schemaVersion !== schemaVersion) {
     return [diagnostic(errorCodes.unsupportedVersion, 'schemaVersion', { supported: schemaVersion })];
   }
-  const errors = checkObject(request, '', required, ['manualPipeId']);
+  const errors = checkObject(request, '', required, ['manualPipeId', 'stoCheck']);
   if (errors.length) return errors;
 
   errors.push(...validateState(request.state));
+  if (Object.hasOwn(request, 'stoCheck')) {
+    const check = request.stoCheck;
+    const shape = checkObject(check, 'stoCheck', ['pressureGaugePa', 'allowOutside']);
+    errors.push(...shape);
+    if (!shape.length) {
+      errors.push(...checkNumber(check.pressureGaugePa, 'stoCheck.pressureGaugePa'));
+      if (Number.isFinite(check.pressureGaugePa) && Number.isFinite(request.state?.pressureAbsPa)
+          && check.pressureGaugePa >= request.state.pressureAbsPa) {
+        errors.push(diagnostic('INVALID_PRESSURE', 'stoCheck.pressureGaugePa'));
+      }
+      if (typeof check.allowOutside !== 'boolean') errors.push(diagnostic('INVALID_BOOLEAN', 'stoCheck.allowOutside'));
+    }
+  }
   errors.push(...checkNumber(request.massFlowKgS, 'massFlowKgS', true));
   errors.push(...validateVelocityRange(request.velocityRange));
   if (!purposeIds.has(request.purposeId)) errors.push(diagnostic(errorCodes.unknownPurpose, 'purposeId'));

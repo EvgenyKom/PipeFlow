@@ -66,11 +66,18 @@ button .icon, .search .icon { transform: scale(.8); }
 .pair label { flex: 1; }
 .pressure label:first-child { flex: 1.8; }
 small, .table-foot, .limits, #count, .storage-note { font-size: 13px; color: var(--muted); }
+.storage-note:has(#draftState:empty) { display: none; }
 .storage-note { margin: -9px 21px 14px; }
 .fields > small { margin-top: -7px; }
 details { padding: 10px; background: #f1f7fb; border-radius: 7px; font-size: 13px; }
 .lock { margin: 10px 0; }
 .lock input { min-height: 16px; width: 16px; margin: 0; }
+.sto-note { background: #fff6e3; border: 1px solid #e8c283; color: #774004; border-radius: 10px; padding: 14px 18px; font-size: 14px; line-height: 1.45; }
+.sto-note.blocked { background: #fff3ef; border-color: #e9ab96; color: #8a3019; }
+.sto-note p { margin-top: 4px; }
+.sto-note ul { padding-left: 20px; max-height: 180px; overflow: auto; overflow-wrap: anywhere; }
+.sto-note .lock { margin-bottom: 0; cursor: pointer; }
+.sto-note input { flex: none; accent-color: var(--blue); }
 details small { display: block; margin-top: 8px; }
 
 .results { display: grid; gap: 18px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -193,6 +200,6 @@ td button[aria-pressed=true] { background: #196c59; color: white; border-color: 
   .pair { gap: 8px; }
   .pair label { font-size: 12px; }
   .bar .icon { display: none; }
-  .brand svg { width: 28px; }
+  .brand svg { width: 36px; }
   h2 { font-size: 17px; }
 }
