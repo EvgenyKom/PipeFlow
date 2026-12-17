@@ -1,6 +1,6 @@
 import catalog from '../data/catalogs/sto-747-2014.json' with { type: 'json' };
 import velocities from '../data/velocities.json' with { type: 'json' };
-import { pressureToPa, gaugeToAbsolutePa } from '../units/pressure.js';
+import { pressureFromPa, pressureToPa, gaugeToAbsolutePa } from '../units/pressure.js';
 import { celsiusToKelvin } from '../units/temperature.js';
 import { tonnesPerHourToKgPerSecond } from '../units/flow.js';
 import { maxFieldLength, oversizedFields, parseNumber, valueFields } from '../projects/fields.js';
@@ -42,6 +42,14 @@ export function prepareRequest(values, manualPipeId = null, allowOutside = false
   };
 }
 
+export function convertPressureInput(text, from, to) {
+  const value = parseNumber(text);
+  if (from === to || !Number.isFinite(value) || text.length > maxFieldLength) return text;
+  const converted = pressureFromPa(pressureToPa(value, from), to);
+  if (value !== 0 && converted === 0) throw new RangeError('Слишком малое давление.');
+  return String(converted).replace('.', ',');
+}
+
 export function initForm(form) {
   const fields = form.elements;
   function options(select, items) {
@@ -51,8 +59,22 @@ export function initForm(form) {
   options(fields.purpose, velocities.purposes);
   options(fields.catalog, [catalog, ...catalog.tables]);
 
-  function sync(changePurpose = false) {
-    if (changePurpose) {
+  // При последовательных переключениях всегда переводим исходную запись.
+  // Вызов sync() при загрузке линии принимает её значение и единицу как новую пару.
+  let source;
+  function sync(changedField) {
+    if (changedField === 'unit' && source) {
+      try {
+        fields.pressure.value = convertPressureInput(source.text, source.unit, fields.unit.value);
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        fields.unit.value = source.unit;
+        fields.pressure.value = source.text;
+      }
+    } else if (!changedField || changedField === 'pressure') {
+      source = { text: fields.pressure.value, unit: fields.unit.value };
+    }
+    if (changedField === 'purpose') {
       const purpose = velocities.purposes.find(item => item.id === fields.purpose.value);
       fields.vmin.value = String(purpose.minMS).replace('.', ',');
       fields.vmax.value = String(purpose.maxMS).replace('.', ',');

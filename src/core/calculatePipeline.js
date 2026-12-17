@@ -18,6 +18,10 @@ function pipelineWarnings(purposeId, state, selection, manualPipeId) {
   }
   if (purposeId === 'saturated') {
     if (state.phase !== 'satSteam') warnings.push({ code: 'SATURATED_STEAM_REQUIRED', field: 'purposeId' });
+  } else if (purposeId === 'super' && state.phase === 'satSteam') {
+    warnings.push({ code: 'SUPERHEATED_STEAM_REQUIRED', field: 'purposeId' });
+  } else if (steamPurposes.has(purposeId) && state.phase === 'supercritical') {
+    warnings.push({ code: 'SUPERCRITICAL_STEAM_PURPOSE', field: 'purposeId' });
   } else if (purposeId !== 'custom' && steamPurposes.has(purposeId) !== (state.region === 2)) {
     warnings.push({ code: 'PURPOSE_PHASE_MISMATCH', field: 'purposeId' });
   }

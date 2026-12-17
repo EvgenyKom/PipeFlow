@@ -37,7 +37,11 @@ export function collection(items, limit) {
 
 // Черновик допускает незавершённый числовой ввод. Расчёт проверяет API при открытии.
 export function checkCalculation(item) {
-  shape(item, ['values', 'manualPipeId', 'atmLocked'], ['original']);
+  shape(item, ['values', 'manualPipeId', 'atmLocked'], ['original', 'referenceSummary']);
+  if (Object.hasOwn(item, 'referenceSummary')) {
+    checkSummary(item.referenceSummary);
+    requireValid(!item.referenceSummary.legacy);
+  }
   if (Object.hasOwn(item, 'original')) checkOriginal(item.original);
   const v = item.values;
   shape(v, valueFields);

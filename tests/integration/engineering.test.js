@@ -83,6 +83,8 @@ for (const [phase, state, mismatch] of states) {
     expect(result.applicability).toBe('notVerified');
     const warnings = [];
     if (groups[mismatch].includes(purposeId)) warnings.push('PURPOSE_PHASE_MISMATCH');
+    if (purposeId === 'super' && phase === 'satSteam') warnings.push('SUPERHEATED_STEAM_REQUIRED');
+    if (groups.steam.includes(purposeId) && phase === 'supercritical') warnings.push('SUPERCRITICAL_STEAM_PURPOSE');
     if (purposeId === 'saturated' && phase !== 'satSteam') warnings.push('SATURATED_STEAM_REQUIRED');
     if (phase === 'satLiquid') warnings.push('SATURATED_LIQUID_FLASHING');
     if (purposeId === 'drain') warnings.push('GRAVITY_FLOW_NOT_CALCULATED');

@@ -1,5 +1,5 @@
 import { differences, priorValues } from '../projects/comparison.js';
-import { activeLine, sameInput, snapshot } from '../projects/workspace.js';
+import { activeLine, sameCalculation, snapshot } from '../projects/workspace.js';
 import { number } from './format.js';
 import { describe } from './diagnostics.js';
 import { pressureUnits as units } from '../reports/labels.js';
@@ -62,10 +62,13 @@ function versionLabel(summary) {
 }
 
 export function compareSaved(project, result) {
-  const line = activeLine(project);
+  const saved = activeLine(project);
+  const line = saved ?? (project.draft.referenceSummary && {
+    calculation: project.draft, summary: project.draft.referenceSummary,
+  });
   const { original, manualPipeId } = project.draft;
   const missing = Boolean(manualPipeId && result?.selectionMode === 'automatic');
-  const edited = line && !sameInput(line.calculation, project.draft);
+  const edited = line && !sameCalculation(line.calculation, project.draft);
   const messages = [];
   if (original && !edited) {
     messages.push('Исходный расчёт v' + original.version + ' · набор ' + original.inputs.catalog
@@ -83,7 +86,10 @@ export function compareSaved(project, result) {
   const versionsChanged = changed.includes('версии');
   if (mismatch) {
     messages.push('При тех же исходных данных пересчёт отличается от сохранённой сводки.');
-    messages.push('Сводка реестра · ' + summaryLabel(line.summary) + '.');
+    if (line.summary.warnings?.includes('STO_OVERRIDE') && !result.sto?.override) {
+      messages.push('Подтверждение выхода за ограничения СТО сброшено.');
+    }
+    messages.push((saved ? 'Сводка реестра · ' : 'Из файла · ') + summaryLabel(line.summary) + '.');
     if (versionsChanged || line.summary.legacy) messages.push(versionLabel(line.summary));
     messages.push('Различаются следующие параметры — ' + changed.join(', ') + '.');
   }

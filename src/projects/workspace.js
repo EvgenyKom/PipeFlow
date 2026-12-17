@@ -1,4 +1,6 @@
 import { kgPerSecondToTonnesPerHour } from '../units/flow.js';
+import { parseNumber } from './fields.js';
+import { pressureToPa } from '../units/pressure.js';
 import { kelvinToCelsius } from '../units/temperature.js';
 
 export const maxProjects = 100;
@@ -28,6 +30,26 @@ export function activeLine(project) {
 export function sameInput(a, b) {
   return a.manualPipeId === b.manualPipeId && a.atmLocked === b.atmLocked
     && Object.keys(a.values).every(key => a.values[key] === b.values[key]);
+}
+
+function samePressure(a, b) {
+  if (a.unit === b.unit) return a.pressure === b.pressure;
+  const left = parseNumber(a.pressure);
+  const right = parseNumber(b.pressure);
+  if (!Number.isFinite(left) || !Number.isFinite(right)) return false;
+  try {
+    const pa = pressureToPa(left, a.unit);
+    const pb = pressureToPa(right, b.unit);
+    return Math.abs(pa - pb) <= 2 * Number.EPSILON * Math.max(Math.abs(pa), Math.abs(pb));
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return false;
+  }
+}
+
+export function sameCalculation(a, b) {
+  return a.manualPipeId === b.manualPipeId && samePressure(a.values, b.values) && Object.keys(a.values)
+    .every(key => ['name', 'pipeSystem', 'pressure', 'unit'].includes(key) || a.values[key] === b.values[key]);
 }
 
 export function dirtyDraft(project, initial, blank) {
@@ -60,6 +82,7 @@ export function saveLine(project, result) {
   }
   const old = activeLine(project);
   if (!old && project.pipelines.length >= maxLines) throw new Error('В проекте уже 1000 линий.');
+  delete project.draft.referenceSummary;
   const line = {
     id: old?.id ?? newId(), updatedAt: timestamp(),
     calculation: structuredClone(project.draft), summary: snapshot(result),

@@ -338,3 +338,30 @@ test('вторая вкладка обнаруживает чужую запис
   expect(first.changed({ key: null, newValue: null })).toMatch(/вкладке/);
   expect(first.save(sample())).toBeTruthy();
 });
+
+test('Переименование и перенос JSON сохраняют сравнение после сброса подтверждения СТО', async () => {
+  const state = sample();
+  const project = activeProject(state);
+  const draft = project.draft;
+  draft.manualPipeId = null;
+  Object.assign(draft.values, { pressure: '1.7', unit: 'mpa', flow: '300', temp: '70',
+    mode: 'pt', catalog: 'sto-747-all', vmin: '2', vmax: '3', purpose: 'netPressure' });
+  const result = await localApiAdapter.calculatePipeline(prepareRequest(draft.values, null, true).request);
+  saveLine(project, result);
+  const doc = decodeFile(encode(exportDocument(state, 'calculation', result)));
+  expect(doc.calculation.referenceSummary.pipeId).toBe('219x6');
+  const imported = activeProject(prepareImport(sample(), doc));
+  openLine(project, activeLine(project));
+  for (const item of [project, imported]) {
+    item.draft.values.name = 'Вторая линия';
+    item.draft.values.pipeSystem = 'Сеть';
+    Object.assign(item.draft.values, { pressure: '17', unit: 'bar' });
+    const current = await calculate(item.draft);
+    expect(current.selected.pipeId).toBe('219x7');
+    const check = compareSaved(item, current);
+    expect(check.mismatch).toBe(true);
+    expect(check.messages.join(' ')).toMatch(/сброшено.*219 × 6.*219 × 7/);
+  }
+  doc.calculation.referenceSummary.velocityMS = -1;
+  expect(() => encode(doc)).toThrow();
+});

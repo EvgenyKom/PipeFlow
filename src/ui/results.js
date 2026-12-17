@@ -3,7 +3,7 @@ import { metersToMillimeters } from '../units/length.js';
 import { pressureFromPa } from '../units/pressure.js';
 import { kelvinToCelsius } from '../units/temperature.js';
 import { number, mm, pipeSize } from './format.js';
-import { phases, warningMessages } from '../reports/labels.js';
+import { phases, velocityStatus, warningMessages } from '../reports/labels.js';
 import { stoMessage } from '../reports/sto.js';
 
 const byId = id => document.getElementById(id);
@@ -30,11 +30,32 @@ function displayLimits(sto) {
   byId('stoReasons').textContent = stoMessage(sto);
 }
 
+// Средние 60 % шкалы соответствуют заданному интервалу. Дальние значения ограничены краями.
+export function speedPosition(speed, { minMS, maxMS }) {
+  if (minMS === maxMS) return speed === minMS ? 50 : speed < minMS ? 0 : 100;
+  return Math.max(0, Math.min(100, 20 + 60 * ((speed - minMS) / (maxMS - minMS))));
+}
+
+function renderGauge(result) {
+  const { selected, velocityRange } = result;
+  const gauge = byId('speedGauge');
+  gauge.hidden = !selected;
+  if (!selected) return;
+  const { minMS, maxMS } = velocityRange;
+  const label = value => String(value).replace('.', ',');
+  byId('speedMin').textContent = label(minMS) + ' м/с';
+  byId('speedMax').textContent = label(maxMS) + ' м/с';
+  gauge.style.setProperty('--speed', speedPosition(selected.velocityMS, velocityRange) + '%');
+  gauge.setAttribute('aria-label', 'Скорость ' + number(selected.velocityMS, 3)
+    + ' м/с. Диапазон ' + label(minMS) + '–' + label(maxMS) + ' м/с. ' + velocityStatus(selected, result));
+}
+
 export function renderResult(result, values) {
   const { selected, state, diameterRange, selectionMode } = result;
   const manual = selectionMode === 'manual';
   const blocked = result.sto?.blocked;
   displayLimits(result.sto);
+  renderGauge(result);
   const title = byId('selected');
   title.classList.toggle('empty', !selected);
   title.textContent = blocked ? 'Подбор приостановлен' : selected ? pipeSize(selected) : 'Нет подходящего размера';
@@ -48,7 +69,7 @@ export function renderResult(result, values) {
     byId('pipeOuter').textContent = `D ${mm(selected.outerDiameterM)} мм`;
     byId('pipeWall').textContent = `s ${mm(selected.wallThicknessM)} мм`;
     byId('acceptance').classList.toggle('outside', !selected.velocityAccepted);
-    byId('acceptance').textContent = selected.velocityAccepted ? '✓ В диапазоне скоростей' : 'Вне диапазона скоростей';
+    byId('acceptance').textContent = selected.velocityAccepted ? '✓ В диапазоне скоростей' : velocityStatus(selected, result);
   }
   byId('selectionMode').textContent = blocked ? 'Ограничения СТО' : manual ? 'Ручной выбор' : 'Автоподбор';
   byId('autoSelect').hidden = !manual && !(blocked && result.rows.length);

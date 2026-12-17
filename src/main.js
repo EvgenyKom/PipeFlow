@@ -4,7 +4,7 @@ import { createCalculation } from './ui/calculation.js';
 import { initForm } from './ui/form.js';
 import { diagnostics } from './ui/diagnostics.js';
 import { clearResult, renderResult } from './ui/results.js';
-import { renderTable } from './ui/table.js';
+import { autoNearest, renderTable } from './ui/table.js';
 import { initProjects } from './ui/projects.js';
 import { initReportActions } from './ui/reportActions.js';
 import { initReference } from './ui/reference.js';
@@ -14,7 +14,7 @@ const form = byId('parameters');
 const { sync, read } = initForm(form);
 let result = null;
 const { setReport, setProject } = initReportActions(() => projects.reportContext(), localApiAdapter);
-initReference();
+initReference(() => result?.selected?.pipeId);
 
 byId('launch').textContent = location.protocol === 'file:' ? 'Автономный режим' : 'Веб-режим';
 
@@ -41,6 +41,15 @@ const calculate = createCalculation(localApiAdapter, {
   },
   success(response, values) {
     renderResult(response, values);
+    const nearest = byId('withNearest');
+    if (nearest.dataset.auto) {
+      if (nearest.checked) byId('onlyPass').checked = true;
+      delete nearest.dataset.auto;
+    }
+    if (byId('onlyPass').checked && autoNearest(response)) {
+      nearest.checked = true;
+      nearest.dataset.auto = 'true';
+    }
     renderTable(response);
     diagnostics(byId('warnings'), response.warnings.filter(item => !['STO_BLOCKED', 'STO_OVERRIDE'].includes(item.code)));
     byId('status').textContent = '';
@@ -59,7 +68,7 @@ function update(event) {
   if (['pressure', 'unit', 'atm', 'atmLocked', 'temp', 'mode', 'catalog'].includes(event.target.id)) {
     byId('stoOverride').checked = false;
   }
-  sync(event.target.id === 'purpose');
+  sync(event.target.id);
   projects.recalculate();
 }
 byId('stoOverride').onchange = () => projects.recalculate();
@@ -86,5 +95,8 @@ byId('autoSelect').addEventListener('click', async () => {
   await projects.choose(null);
   if (document.activeElement === document.body) byId('onlyPass').focus();
 });
-document.querySelector('.switch').addEventListener('change', () => renderTable(result));
+document.querySelector('.switch').addEventListener('change', () => {
+  delete byId('withNearest').dataset.auto;
+  renderTable(result);
+});
 byId('diameterFilter').addEventListener('input', () => renderTable(result));

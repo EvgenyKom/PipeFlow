@@ -1,4 +1,4 @@
-import { activeProject, addProjects, workspace, newId } from '../projects/workspace.js';
+import { activeProject, addProjects, workspace, newId, snapshot } from '../projects/workspace.js';
 import { checkDocument, requireValid } from './schema.js';
 import { migrate } from './legacy.js';
 
@@ -37,9 +37,13 @@ export function decodeFile(raw, initial) {
   return checkDocument(migrated);
 }
 
-export function exportDocument(state, kind) {
+export function exportDocument(state, kind, result = null) {
   const project = activeProject(state);
-  if (kind === 'calculation') return { application: 'pipeflow-calculation', version: 1, calculation: project.draft };
+  if (kind === 'calculation') {
+    const calculation = { ...project.draft };
+    if (result?.ok && !result.sto?.blocked) calculation.referenceSummary = snapshot(result);
+    return { application: 'pipeflow-calculation', version: 1, calculation };
+  }
   if (kind === 'project') return { application: 'pipeflow-project', version: 1, project };
   if (kind === 'workspace') return state;
   throw new Error('Неизвестный вид выгрузки.');

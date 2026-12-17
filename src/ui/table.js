@@ -11,10 +11,17 @@ export function visibleRows(result, filter, diameter) {
   });
 }
 
+export function autoNearest(result) {
+  return !result.sto?.blocked && !result.proposed && result.nearestPipeIds.length > 0;
+}
+
 function rowStatus(row, result, filter) {
   if (row.velocityAccepted) return 'В диапазоне';
-  const fast = row.velocityMS > result.velocityRange.maxMS;
-  if (filter === 'withNearest') return fast ? 'Ближайший меньший' : 'Ближайший больший';
+  if (filter === 'withNearest') {
+    const { minMS, maxMS } = result.velocityRange;
+    const delta = Math.abs(row.velocityMS - (row.velocityMS > maxMS ? maxMS : minMS));
+    return velocityStatus(row, result) + ' на ' + number(delta, 3) + ' м/с';
+  }
   return velocityStatus(row, result);
 }
 
@@ -36,7 +43,7 @@ export function renderTable(result) {
   if (filter === 'withNearest') foot.textContent += ' Ближайшие размеры определены по внутреннему диаметру.';
   if (!rows.length) {
     const cell = body.insertRow().insertCell();
-    cell.colSpan = 6;
+    cell.colSpan = 5;
     cell.textContent = result.sto?.blocked && !result.rows.length
       ? 'Подбор приостановлен из-за ограничений СТО.' : 'Нет типоразмеров по заданным фильтрам.';
   }
@@ -47,8 +54,8 @@ export function renderTable(result) {
     tr.classList.toggle('outside', !row.velocityAccepted);
     const outside = result.sto?.excludedIds.includes(row.pipeId);
     const values = [pipeSize(row) + (outside ? ' · вне условий СТО' : ''), number(metersToMillimeters(row.innerDiameterM), 1),
-      number(row.velocityMS, 3), number(row.velocityMargin * 100, 1), rowStatus(row, result, filter)];
-    const labels = ['Наружный × стенка, мм', 'Внутренний, мм', 'Скорость, м/с', 'Запас, %', 'Результат'];
+      number(row.velocityMS, 3), rowStatus(row, result, filter)];
+    const labels = ['Наружный × стенка, мм', 'Внутренний, мм', 'Скорость, м/с', 'Результат'];
     for (const [index, value] of values.entries()) {
       const cell = tr.insertCell();
       cell.dataset.label = labels[index];

@@ -1,6 +1,7 @@
 import { beforeAll, expect, test } from 'vitest';
 import { build } from 'vite';
-import { existsSync, readFileSync } from 'node:fs';
+import { referenceTables } from '../../src/data/stoReference.js';
+import catalog from '../../src/data/catalogs/sto-747-2014.json' with { type: 'json' };
 
 let output;
 
@@ -14,13 +15,30 @@ test('сборка содержит только PipeFlow.html', () => {
   expect(output.map(file => file.fileName)).toEqual(['PipeFlow.html']);
 });
 
-test('локальные сканы СТО встраиваются без дублирования и перекодирования', () => {
-  const file = new URL('../../local/sto-scans.json', import.meta.url);
-  const images = existsSync(file) ? Object.values(JSON.parse(readFileSync(file, 'utf8'))).flat() : [];
+test('Справка содержит текст СТО без встроенных сканов', () => {
   const html = output[0].source;
-  expect(images).toHaveLength(existsSync(file) ? 10 : 0);
-  expect(html.match(/data:image\/jpeg;base64,/g) ?? []).toHaveLength(images.length);
-  for (const data of images) expect(html.includes(data)).toBe(true);
+  expect(html).not.toContain('data:image/jpeg;base64,');
+  for (const data of Object.values(referenceTables)) {
+    expect(html).toContain(data.after.at(-1).slice(0, 7));
+  }
+});
+
+test.each(catalog.tables)('Справка · таблица $number · геометрия и объединённые ячейки', ({ number, rows }) => {
+  const data = referenceTables[number];
+  const sizes = [];
+  for (const [, diameter, wall, inner] of data.rows) {
+    sizes.push([diameter, wall]);
+    expect(diameter - 2 * wall).toBe(inner);
+    const alt = data.alternatives?.[diameter];
+    if (alt) {
+      sizes.push([diameter, alt[0]]);
+      expect(diameter - 2 * alt[0]).toBe(alt[1]);
+    }
+  }
+  expect(sizes).toEqual(rows);
+  for (const groups of [data.steel, data.supply]) {
+    expect(groups.reduce((sum, [span]) => sum + span, 0)).toBe(data.rows.length);
+  }
 });
 
 test('компактная сборка сохраняет справку без сканов СТО', async () => {

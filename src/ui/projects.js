@@ -1,6 +1,6 @@
 import './styles/projects.css';
 import {
-  activeProject, activeLine, newProject, workspace, openLine, deleteLine, saveLine, sameInput, dirtyDraft, maxProjects,
+  activeProject, activeLine, newProject, workspace, openLine, deleteLine, saveLine, sameCalculation, sameInput, dirtyDraft, maxProjects,
 } from '../projects/workspace.js';
 import { localWorkspace } from '../storage/localWorkspace.js';
 import { maxFieldLength, oversizedFields } from '../projects/fields.js';
@@ -85,6 +85,7 @@ export function initProjects({ form, read, sync, calculate, setProject }) {
     byId('draftState').textContent = line && isDirty ? 'Есть несохранённые изменения' : '';
     byId('discard').hidden = !line || !isDirty;
     comparison = compareSaved(project(), result);
+    if (line && comparison.mismatch) byId('savePipe').textContent = 'Сохранить копию';
     message('comparison', comparison.messages.join(' '));
   }
 
@@ -92,6 +93,7 @@ export function initProjects({ form, read, sync, calculate, setProject }) {
     const draft = project().draft;
     const next = { ...draft, values: read(), atmLocked: byId('atmLocked').checked, manualPipeId: choice };
     if (!sameInput(draft, next)) {
+      if (!sameCalculation(draft, next)) delete next.referenceSummary;
       project().draft = next;
       notice('');
       persist();
@@ -182,8 +184,9 @@ export function initProjects({ form, read, sync, calculate, setProject }) {
     if (!result) return;
     const current = project();
     const line = activeLine(current);
-    const copy = Boolean(line?.summary.legacy || comparison.mismatch);
+    const copy = Boolean(line && (line.summary.legacy || comparison.mismatch));
     const questions = [];
+    if (!line && comparison.mismatch) questions.push('Результат отличается от файла. Сохранить текущий пересчёт?');
     if (copy) questions.push('Исходная сводка останется в реестре. Создать отдельную линию с пересчётом?');
     if (comparison.missing) questions.push('Заменить отсутствующий размер результатом автоподбора?');
     if (!result.selected?.velocityAccepted) questions.push('Нет подходящего выбора по скорости. Сохранить с предупреждением?');
@@ -257,7 +260,7 @@ export function initProjects({ form, read, sync, calculate, setProject }) {
     };
   }
   initTransfers({
-    current: () => state, initial: blank, notice,
+    current: () => state, getResult: () => result, initial: blank, notice,
     replace(next) {
       state = next;
       activate(true, false);

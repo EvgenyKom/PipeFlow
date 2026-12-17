@@ -31,7 +31,7 @@ function pipeTable(rows) {
     header.append(cell);
   }
   const body = table.createTBody();
-  const digits = [undefined, undefined, 1, 3, 1];
+  const digits = [undefined, undefined, 1, 3];
   for (const row of rows) {
     const tr = body.insertRow();
     if (row.chosen) tr.className = 'print-choice';

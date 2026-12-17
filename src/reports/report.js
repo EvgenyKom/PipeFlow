@@ -13,7 +13,7 @@ const size = row => row ? row.pipeId.replace('x', ' × ').replaceAll('.', ',') +
 
 export const columns = [
   'Наружный, мм', 'Стенка, мм', 'Внутренний, мм', 'Скорость, м/с',
-  'Запас, %', 'По скорости', 'Выбор', 'Таблицы',
+  'По скорости', 'Выбор', 'Таблицы',
 ];
 
 function pipeRow(row, result) {
@@ -25,7 +25,7 @@ function pipeRow(row, result) {
     pipeId: row.pipeId, chosen,
     cells: [
       metersToMillimeters(row.outerDiameterM), metersToMillimeters(row.wallThicknessM),
-      metersToMillimeters(row.innerDiameterM), row.velocityMS, row.velocityMargin * 100,
+      metersToMillimeters(row.innerDiameterM), row.velocityMS,
       velocityStatus(row, result), selection, row.tableNumbers.join(', ')
         + (result.sto?.excludedIds.includes(row.pipeId) ? ' · вне условий СТО' : ''),
     ],
@@ -71,7 +71,6 @@ export function createReport(result, values, context = {}) {
     ['По скорости', selected ? velocityStatus(selected, result) : 'Нет выбора'],
     ['Внутренний диаметр, мм', selected ? metersToMillimeters(selected.innerDiameterM) : '—', 1],
     ['Скорость в трубе, м/с', selected?.velocityMS ?? '—', 3],
-    ['Запас до верхнего предела, %', selected ? selected.velocityMargin * 100 : '—', 1],
   ];
   const warnings = result.warnings.map(item => warningMessages[item.code] ?? item.code);
   if (result.sto?.excludedIds.length) {

@@ -19,7 +19,7 @@
   overflow: hidden;
 }
 #referenceDialog[open] { display: flex; flex-direction: column; }
-#referenceDialog:has(#sizes:not([hidden]) .scan-view) { width: min(94%, 960px); }
+#referenceDialog:has(#sizes:not([hidden])) { width: min(94%, 960px); }
 #referenceDialog::backdrop { background: #102c4673; }
 #referenceDialog header { padding: 16px 22px; justify-content: space-between; }
 #referenceDialog nav { padding: 0 22px 14px; border-bottom: 1px solid var(--line); }
@@ -30,34 +30,43 @@
 #referenceBody p, #referenceBody details { margin-top: 10px; }
 #referenceBody details { font-size: inherit; }
 #referenceBody summary { font-weight: 600; }
-#catalogGroups > details { position: relative; }
-#catalogGroups .scan-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 6px 0;
-  background: #f1f7fb;
+#catalogGroups p { white-space: pre-wrap; }
+#catalogGroups summary .size-match {
+  display: inline-block;
+  margin-left: 10px;
+  color: #11654d;
   font-size: 13px;
 }
-.scan-tools button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
-.scan-view { overflow: auto; background: white; border: 1px solid var(--line); border-radius: 6px; }
-.scan-strip { overflow: hidden; width: 100%; }
-.scan-strip img { display: block; width: 100%; }
-.scan-view.zoomed { max-height: 55vh; }
-.scan-view.zoomed .scan-strip { width: max(150%, 960px); }
-/* Список размеров доступен также без чтения сканов. */
-#referenceBody .scan-view + ul {
-  position: absolute;
-  top: 0;
-  left: 0;
-  margin: 0;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+.sto-view { overflow: auto; margin: 14px 0; border-radius: 6px; background: white; }
+.sto-view table {
+  display: table;
+  border-collapse: collapse;
+  min-width: 700px;
+  font-size: 14px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
+.sto-view caption { text-align: left; font-weight: 600; padding: 8px; }
+.sto-view thead { display: table-header-group; position: static; clip-path: none; width: auto; height: auto; }
+.sto-view tbody { display: table-row-group; }
+.sto-view tr { display: table-row; }
+.sto-view :is(th, td) {
+  display: table-cell;
+  position: static;
+  color: var(--ink);
+  text-align: center;
+  font-weight: 400;
+  font-size: inherit;
+  white-space: pre-line;
+  border: 1px solid #96adbd;
+  padding: 7px;
+}
+.sto-view td::before { content: none; }
+.sto-view th { background: #e7f1f8; font-weight: 600; }
+.sto-view tfoot td { text-align: left; font-size: 13px; }
+.sto-view td span { white-space: nowrap; }
+.sto-view .match td:not([rowspan]), .sto-view .match td[rowspan="1"] { background: #dbf5ea; }
+.sto-view .exact { color: #005e46; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 #referenceBody dl { display: grid; grid-template-columns: 1fr auto; margin: 12px 0; }
 #referenceBody dt, #referenceBody dd { padding: 7px 4px; border-bottom: 1px solid var(--line); color: var(--ink); }
 #referenceBody dd { font-weight: 600; text-align: right; white-space: nowrap; }
@@ -113,7 +122,7 @@
   }
   #printReport th, #printReport .print-choice td { font-weight: 700; }
   #printReport .print-choice td { border-block: 1.5pt solid #143f5d; }
-  #printReport th:nth-child(6) { width: 17%; }
-  #printReport th:nth-child(7) { width: 14%; }
+  #printReport th:nth-child(5) { width: 17%; }
+  #printReport th:nth-child(6) { width: 14%; }
   #printReport th:last-child { width: 11%; }
 }

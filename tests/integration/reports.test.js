@@ -27,7 +27,8 @@ test.each(cases.filter(row => !row.expected.error))('$id · весь сорта�
   expect(fields['Температура, °C']).toBeCloseTo(result.state.temperatureK - 273.15, 9);
   expect(fields['Массовый расход, т/ч']).toBe(Number(values.flow));
   expect(csv.startsWith('\uFEFF')).toBe(true);
-  expect(csv).toContain('"Скорость, м/с";"Запас, %"');
+  expect(csv).toContain('"Скорость, м/с";"По скорости"');
+  expect(csv).not.toContain('Запас');
   expect(csv).toContain(result.state.thermoVersion);
   expect(csv).toContain(result.methodVersion);
   expect(csv).toContain('не проверены');
@@ -41,8 +42,7 @@ test.each(cases.filter(row => !row.expected.error))('$id · весь сорта�
     const source = result.rows[i];
     expect(row.cells).toHaveLength(columns.length);
     expect(row.cells[3]).toBe(source.velocityMS);
-    expect(row.cells[4]).toBe(source.velocityMargin * 100);
-    expect(row.cells[5] === 'В диапазоне').toBe(source.velocityAccepted);
+    expect(row.cells[4] === 'В диапазоне').toBe(source.velocityAccepted);
     expect(lines[start + 1 + i]).toContain('"' + String(source.velocityMS).replace('.', ',') + '"');
   }
   expect(report.rows.filter(row => row.chosen).map(row => row.pipeId)).toEqual(result.selected ? [result.selected.pipeId] : []);
@@ -97,8 +97,8 @@ test('REPORT-001 · выбор 377 × 9 за пределами скорости
   expect(visibleRows(result, 'onlyPass', '').map(row => row.pipeId)).toEqual(['426x9']);
   expect(visibleRows(result, 'showAll', '9999')).toHaveLength(0);
   expect(report.rows).toHaveLength(44);
-  expect(report.rows.find(row => row.chosen).cells.slice(5, 7)).toEqual(['Выше максимума', 'Вручную']);
-  expect(report.rows.find(row => row.pipeId === '426x9').cells[6]).toBe('Предложен');
+  expect(report.rows.find(row => row.chosen).cells.slice(4, 6)).toEqual(['Выше максимума', 'Вручную']);
+  expect(report.rows.find(row => row.pipeId === '426x9').cells[5]).toBe('Предложен');
   expect(reportCsv(report)).toContain('скорость вне заданного диапазона');
 });
 

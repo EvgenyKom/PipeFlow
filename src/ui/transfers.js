@@ -3,11 +3,11 @@ import { downloadText } from './download.js';
 
 const byId = id => document.getElementById(id);
 
-export function initTransfers({ current, initial, replace, notice }) {
+export function initTransfers({ current, getResult, initial, replace, notice }) {
   for (const [id, kind] of [['save', 'calculation'], ['saveProject', 'project'], ['exportLibrary', 'workspace']]) {
     byId(id).onclick = () => {
       try {
-        downloadText(encode(exportDocument(current(), kind)), 'application/json', 'PipeFlow-' + kind + '.json');
+        downloadText(encode(exportDocument(current(), kind, getResult())), 'application/json', 'PipeFlow-' + kind + '.json');
         notice('Файл передан браузеру. Проверьте сохранённую копию в загрузках.');
       } catch (error) {
         notice('Выгрузка не выполнена. ' + error.message);

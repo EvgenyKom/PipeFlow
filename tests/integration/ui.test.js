@@ -1,10 +1,11 @@
 import { expect, test, vi } from 'vitest';
 import { localApiAdapter } from '../../src/adapters/localApiAdapter.js';
 import { createCalculation } from '../../src/ui/calculation.js';
-import { parseNumber, prepareRequest } from '../../src/ui/form.js';
+import { convertPressureInput, parseNumber, prepareRequest } from '../../src/ui/form.js';
 import { describe } from '../../src/ui/diagnostics.js';
 import { number, pipeSize } from '../../src/ui/format.js';
-import { visibleRows } from '../../src/ui/table.js';
+import { speedPosition } from '../../src/ui/results.js';
+import { autoNearest, visibleRows } from '../../src/ui/table.js';
 import { cases } from '../fixtures/legacy/cases.json';
 import { coreInput } from '../helpers/core-input.js';
 
@@ -132,4 +133,31 @@ test('ошибка разбора отменяет прежний запрос, 
   const failed = setup({ calculatePipeline: vi.fn().mockRejectedValue(new Error('Отказ')) });
   await failed.calculate(sample);
   expect(failed.display.failure).toHaveBeenCalledWith([{ code: 'CALCULATION_FAILED' }]);
+});
+
+test('Границы шкалы скорости и выход за пределы', () => {
+  const range = { minMS: 2, maxMS: 3 };
+  expect([1, 2, 2.5, 3, 5].map(v => speedPosition(v, range))).toEqual([0, 20, 50, 80, 100]);
+  expect(speedPosition(2, { minMS: 2, maxMS: 2 })).toBe(50);
+});
+
+test('Ближайшие размеры предлагаются только при отсутствии решения без блокировки', () => {
+  const result = { proposed: null, nearestPipeIds: ['426x9', '530x8'] };
+  expect(autoNearest(result)).toBe(true);
+  expect(autoNearest({ ...result, proposed: {} })).toBe(false);
+  expect(autoNearest({ ...result, sto: { blocked: true } })).toBe(false);
+});
+
+test.each([
+  ['4', 'kgf', 'mpa', '0,392266'],
+  ['4', 'kgf', 'bar', '3,92266'],
+  ['4', 'kgf', 'kpa', '392,266'],
+  ['0,392266', 'mpa', 'kgf', '4'],
+  ['-0.05', 'mpa', 'bar', '-0,5'],
+  ['0', 'bar', 'kpa', '0'],
+  ['', 'mpa', 'kgf', ''],
+  ['-', 'bar', 'mpa', '-'],
+  ['1e', 'kpa', 'bar', '1e'],
+])('Перевод давления %s из %s в %s', (text, from, to, expected) => {
+  expect(convertPressureInput(text, from, to)).toBe(expected);
 });
