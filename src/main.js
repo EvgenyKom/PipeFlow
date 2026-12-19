@@ -1,4 +1,5 @@
 import './ui/styles/main.css';
+import './ui/styles/workspace.css';
 import { localApiAdapter } from './adapters/localApiAdapter.js';
 import { createCalculation } from './ui/calculation.js';
 import { initForm } from './ui/form.js';
@@ -7,6 +8,7 @@ import { clearResult, renderResult } from './ui/results.js';
 import { autoNearest, renderTable } from './ui/table.js';
 import { initProjects } from './ui/projects.js';
 import { initReportActions } from './ui/reportActions.js';
+import { initGuide } from './ui/guide/index.js';
 import { initReference } from './ui/reference.js';
 
 const byId = id => document.getElementById(id);
@@ -14,9 +16,8 @@ const form = byId('parameters');
 const { sync, read } = initForm(form);
 let result = null;
 const { setReport, setProject } = initReportActions(() => projects.reportContext(), localApiAdapter);
+initGuide();
 initReference(() => result?.selected?.pipeId);
-
-byId('launch').textContent = location.protocol === 'file:' ? 'Автономный режим' : 'Веб-режим';
 
 function clear() {
   result = null;
@@ -30,7 +31,7 @@ const calculate = createCalculation(localApiAdapter, {
   pending() {
     clear();
     diagnostics(byId('error'), []);
-    form.querySelectorAll('[aria-invalid]').forEach(input => input.removeAttribute('aria-invalid'));
+    document.querySelectorAll('.controls [aria-invalid]').forEach(input => input.removeAttribute('aria-invalid'));
     byId('status').textContent = 'Выполняется расчёт…';
   },
   failure(errors) {
@@ -61,17 +62,37 @@ const calculate = createCalculation(localApiAdapter, {
   },
 });
 
+const theme = byId('theme');
+const themeKey = 'pipeflow-theme';
+function applyTheme(dark) {
+  document.documentElement.classList.toggle('dark', dark);
+  theme.setAttribute('aria-pressed', String(dark));
+  theme.querySelector('span').textContent = dark ? 'Светлая тема' : 'Тёмная тема';
+  theme.querySelector('path').setAttribute('d', dark
+    ? 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2'
+    : 'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z');
+}
+try { applyTheme(localStorage.getItem(themeKey) === 'dark'); }
+catch { applyTheme(false); }
+theme.onclick = () => {
+  const dark = !document.documentElement.classList.contains('dark');
+  applyTheme(dark);
+  try { localStorage.setItem(themeKey, dark ? 'dark' : 'light'); }
+  catch { /* В ограниченном режиме тема действует до закрытия страницы. */ }
+};
+
 sync();
-const projects = initProjects({ form, read, sync, calculate, setProject });
+const projects = initProjects({ adapter: localApiAdapter, form, read, sync, calculate, setProject });
 
 function update(event) {
-  if (['pressure', 'unit', 'atm', 'atmLocked', 'temp', 'mode', 'catalog'].includes(event.target.id)) {
+  if (['pressure', 'unit', 'temp', 'mode', 'catalog'].includes(event.target.id)) {
     byId('stoOverride').checked = false;
   }
   sync(event.target.id);
   projects.recalculate();
 }
 byId('stoOverride').onchange = () => projects.recalculate();
+for (const id of ['name', 'pipeSystem']) byId(id).addEventListener('input', update);
 form.addEventListener('input', event => {
   if (event.target.type === 'text') update(event);
 });

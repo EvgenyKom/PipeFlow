@@ -7,7 +7,7 @@ export function visibleRows(result, filter, diameter) {
   return result.rows.filter(row => {
     const visible = filter === 'showAll' || row.velocityAccepted
       || (filter === 'withNearest' && result.nearestPipeIds.includes(row.pipeId));
-    return visible && (!target || String(metersToMillimeters(row.outerDiameterM)) === target);
+    return visible && (!target || /^\d+(?:\.\d*)?$/.test(target) && metersToMillimeters(row.outerDiameterM) === Number(target));
   });
 }
 

@@ -1,11 +1,13 @@
 import catalog from '../data/catalogs/sto-747-2014.json' with { type: 'json' };
 import velocities from '../data/velocities.json' with { type: 'json' };
+import { version } from '../../package.json' with { type: 'json' };
+import limits from '../data/stoLimits.json' with { type: 'json' };
 import { parseNumber } from '../projects/fields.js';
 import { cubicMetersPerSecondToPerHour } from '../units/flow.js';
 import { metersToMillimeters } from '../units/length.js';
-import { pressureFromPa } from '../units/pressure.js';
+import { displayPressures } from './pressures.js';
 import { kelvinToCelsius } from '../units/temperature.js';
-import { phases, pressureUnits, velocityStatus, warningMessages } from './labels.js';
+import { phases, velocityStatus, warningMessages } from './labels.js';
 import { stoMessage } from './sto.js';
 
 const modes = { pt: 'По температуре и давлению', satLiquid: 'Насыщенная вода', satSteam: 'Насыщенный пар' };
@@ -26,7 +28,11 @@ function pipeRow(row, result) {
     cells: [
       metersToMillimeters(row.outerDiameterM), metersToMillimeters(row.wallThicknessM),
       metersToMillimeters(row.innerDiameterM), row.velocityMS,
-      velocityStatus(row, result), selection, row.tableNumbers.join(', ')
+      velocityStatus(row, result), selection, row.tableNumbers.map(n => {
+        const rule = result.sto?.rejected.find(r => r.number === n);
+        if (!rule) return String(n);
+        return n + ' (вне условий: ' + [rule.pressure && 'давление', rule.temperature && 'температура'].filter(Boolean).join(', ') + ')';
+      }).join(', ')
         + (result.sto?.excludedIds.includes(row.pipeId) ? ' · вне условий СТО' : ''),
     ],
   };
@@ -44,21 +50,22 @@ export function createReport(result, values, context = {}) {
   const limitSource = manualLimits ? 'Заданы пользователем' : purpose.hint;
   const identity = [
     ['Проект', context.projectName || '—'], ['Объект', context.object || '—'],
-    ['Система', values.pipeSystem || '—'], ['Название линии', values.name || 'Трубопровод'],
+    ['Технологический узел', values.pipeSystem || '—'], ['Название линии', values.name || 'Трубопровод'],
   ];
+  const pressure = displayPressures(values, state.pressureAbsPa);
   const inputs = [
     ['Назначение', purpose.label], ['Источник диапазона', limitSource],
     ['Сортамент', set.label], ['Режим', modes[state.mode]],
     ['Температура, °C', state.mode === 'pt' ? parseNumber(values.temp) : kelvinToCelsius(state.temperatureK), 2],
-    ['Давление (изб.), ' + pressureUnits[values.unit], parseNumber(values.pressure)],
-    ['Атмосферное давление, кПа', parseNumber(values.atm)],
+    ['Давление (изб.), ' + pressure.label, parseNumber(pressure.gauge)],
+    ['Атмосферное давление, ' + pressure.label, pressure.atmosphere, 6],
     ['Массовый расход, т/ч', parseNumber(values.flow)],
     ['Минимальная скорость, м/с', velocityRange.minMS],
     ['Максимальная скорость, м/с', velocityRange.maxMS],
   ];
   const properties = [
     ['Состояние', phases[state.phase]], ['Область IAPWS-IF97', state.region],
-    ['Абсолютное давление, МПа', pressureFromPa(state.pressureAbsPa, 'mpa'), 6],
+    ['Абсолютное давление, ' + pressure.label, pressure.absolute, 6],
     ['Плотность, кг/м³', state.densityKgM3, 2],
     ['Удельный объём, м³/кг', state.specificVolumeM3Kg, 8],
     ['Объёмный расход, м³/ч', cubicMetersPerSecondToPerHour(result.volumeFlowM3S), 2],
@@ -83,6 +90,8 @@ export function createReport(result, values, context = {}) {
     'Геометрия по СТО 79814898 747-2014. Сверка с первоисточником не завершена.',
   ];
   const versions = [
+    ['PipeFlow', version], ['Формат проекта', '1'], ['Правила СТО', limits.version],
+
     ['Методика', result.methodVersion], ['Свойства', state.thermoVersion],
     ['Каталог', result.catalogVersion], ['API', result.apiVersion],
   ];

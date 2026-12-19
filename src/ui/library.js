@@ -1,3 +1,4 @@
+import { displayGauge } from '../reports/pressures.js';
 import { differences, priorValues } from '../projects/comparison.js';
 import { activeLine, sameCalculation, snapshot } from '../projects/workspace.js';
 import { number } from './format.js';
@@ -7,58 +8,140 @@ import { pressureUnits as units } from '../reports/labels.js';
 const byId = id => document.getElementById(id);
 const size = id => id ? id.replace('x', ' × ').replaceAll('.', ',') + ' мм' : 'без выбора';
 
-function summaryLabel(summary) {
-  const item = priorValues(summary);
+function velocityLabel(item) {
   const velocity = item.velocityMS === null ? '' : ' · ' + number(item.velocityMS, 3) + ' м/с';
-  return size(item.pipeId) + velocity + (item.velocityAccepted ? '' : ' · нет подтверждения по скорости');
+  return velocity + (item.velocityAccepted ? '' : ' · нет подтверждения по скорости');
 }
 
-export function renderLibrary(project, open, remove) {
-  const term = byId('librarySearch').value.toLocaleLowerCase('ru').trim();
-  const lines = project.pipelines.filter(({ calculation: { values } }) =>
-    (values.pipeSystem + ' ' + values.name).toLocaleLowerCase('ru').includes(term));
-  lines.sort((a, b) => {
-    const x = a.calculation.values;
-    const y = b.calculation.values;
-    return x.pipeSystem.localeCompare(y.pipeSystem, 'ru') || x.name.localeCompare(y.name, 'ru');
-  });
-  const list = byId('libraryList');
-  byId('libraryCount').textContent = lines.length + ' из ' + project.pipelines.length;
-  list.replaceChildren();
-  if (!lines.length) list.textContent = term ? 'Линии не найдены.' : 'Сохраните линию, чтобы добавить её в реестр.';
-  for (const line of lines) {
-    const { values } = line.calculation;
-    const row = document.createElement('article');
-    row.classList.toggle('active', line.id === project.activePipeId);
-    const button = document.createElement('button');
-    button.className = 'open-line';
-    button.textContent = [values.pipeSystem, values.name || 'Без названия'].filter(Boolean).join(' / ');
-    button.onclick = () => open(line);
-    const info = document.createElement('div');
-    const saved = priorValues(line.summary);
-    const prefix = line.summary.legacy ? 'Архив' : 'Сохранено';
-    info.textContent = [
-      prefix, number(saved.temperatureC, 1) + ' °C', values.pressure + ' ' + units[values.unit] + ' изб.',
-      number(saved.flowTH) + ' т/ч', summaryLabel(line.summary),
-    ].join(' · ');
-    const warnings = document.createElement('p');
-    warnings.className = 'caution';
-    warnings.textContent = saved.warnings.map(code => describe({ code })).join(' ');
-    info.append(warnings);
-    const del = document.createElement('button');
-    del.className = 'remove';
-    del.textContent = 'Удалить';
-    del.setAttribute('aria-label', 'Удалить линию ' + values.name);
-    del.onclick = () => remove(line);
-    row.append(button, info, del);
-    list.append(row);
+function summaryLabel(summary) {
+  const item = priorValues(summary);
+  return size(item.pipeId) + velocityLabel(item);
+}
+
+export function groupLines(pipelines, query, nodeNames = []) {
+  const term = query.toLocaleLowerCase('ru').trim();
+  const groups = new Map();
+  for (const name of nodeNames) {
+    if (name.toLocaleLowerCase('ru').includes(term)) groups.set(name, []);
   }
+  for (const line of pipelines) {
+    const { pipeSystem, name } = line.calculation.values;
+    const system = pipeSystem.trim();
+    if (!((system || 'Без узла') + ' ' + name).toLocaleLowerCase('ru').includes(term)) continue;
+    if (!groups.has(system)) groups.set(system, []);
+    groups.get(system).push(line);
+  }
+  for (const lines of groups.values()) {
+    lines.sort((a, b) => a.calculation.values.name.localeCompare(b.calculation.values.name, 'ru'));
+  }
+  return [...groups].sort(([a], [b]) => a.localeCompare(b, 'ru'));
+}
+
+export function renderLibrary(project, open, remove, duplicate, addLine, removeNode, manageNode) {
+  const term = byId('librarySearch').value.trim();
+  const list = byId('libraryList');
+  const collapsed = new Set([...list.querySelectorAll('details[data-system]:not([open])')]
+    .filter(group => group.dataset.project === project.id).map(group => group.dataset.system));
+  const groups = groupLines(project.pipelines, term, project.nodeNames);
+  list.replaceChildren();
+  if (!groups.length) list.textContent = term ? 'Линии не найдены.' : 'Создайте технологический узел или добавьте линию.';
+  for (const [system, lines] of groups) {
+    const group = document.createElement('details');
+    group.dataset.system = system;
+    group.dataset.project = project.id;
+    group.open = Boolean(term) || !collapsed.has(system);
+    const heading = document.createElement('summary');
+    heading.textContent = system || 'Без узла';
+    const add = document.createElement('button');
+    add.className = 'add-line';
+    add.textContent = '＋';
+    add.title = 'Добавить линию · ' + heading.textContent;
+    add.setAttribute('aria-label', add.title);
+    add.onclick = () => {
+      group.open = true;
+      addLine(system);
+    };
+    const node = document.createElement('div');
+    node.className = 'node';
+    node.append(group, add);
+    heading.prepend(document.querySelector('.node-field .icon').cloneNode(true));
+    group.append(heading);
+    if (system) {
+      const manage = document.createElement('button');
+      manage.className = 'manage-node';
+      manage.textContent = '⋯';
+      manage.title = 'Действия с узлом «' + system + '»';
+      manage.setAttribute('aria-label', manage.title);
+      manage.onclick = () => manageNode(system);
+      node.append(manage);
+    }
+    if (!lines.length) {
+      const del = document.createElement('button');
+      del.className = 'remove';
+      del.textContent = 'Удалить пустой узел';
+      del.onclick = () => removeNode(system);
+      group.append(del);
+    }
+    for (const line of lines) group.append(lineEntry(project, line, open, remove, duplicate));
+    list.append(node);
+  }
+}
+
+function lineEntry(project, line, open, remove, duplicate) {
+  const values = displayGauge(line.calculation.values);
+  const row = document.createElement('article');
+  const current = line.id === project.activePipeId;
+  row.classList.toggle('active', current);
+  const button = document.createElement('button');
+  button.className = 'open-line';
+  const name = document.createElement('span');
+  name.className = 'line-title';
+  name.append(document.querySelector('.line-name .icon').cloneNode(true), values.name || 'Без названия');
+  if (current) {
+    button.setAttribute('aria-current', 'true');
+    button.setAttribute('aria-describedby', 'draftState');
+    const marker = document.createElement('span');
+    marker.className = 'draft-marker';
+    marker.title = 'Есть несохранённые изменения';
+    marker.setAttribute('aria-hidden', 'true');
+    name.append(marker);
+  }
+  button.onclick = () => open(line);
+  const info = document.createElement('span');
+  const saved = priorValues(line.summary);
+  info.textContent = [
+    number(saved.temperatureC, 1, 0) + ' °C', values.pressure + ' ' + units[values.unit] + ' изб.',
+    number(saved.flowTH, 2, 0) + ' т/ч',
+  ].join(' · ');
+  const warnings = document.createElement('span');
+  warnings.className = 'caution';
+  warnings.textContent = saved.warnings.map(code => describe({ code })).join(' ');
+  const copy = document.createElement('button');
+  copy.className = 'duplicate';
+  copy.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/></svg>';
+  copy.title = 'Создать копию линии «' + values.name + '»';
+  copy.setAttribute('aria-label', copy.title);
+  copy.onclick = () => duplicate(line);
+  const del = document.createElement('button');
+  del.className = 'remove';
+  del.append(byId('deleteProject').querySelector('.icon').cloneNode(true));
+  del.title = 'Удалить линию «' + values.name + '»';
+  del.setAttribute('aria-label', 'Удалить линию ' + values.name);
+  del.onclick = () => remove(line);
+  const title = document.createElement('span');
+  if (line.summary.legacy) title.append('Архив · ');
+  const dimension = document.createElement(saved.pipeId ? 'strong' : 'span');
+  dimension.textContent = size(saved.pipeId);
+  title.append(dimension, velocityLabel(saved));
+  button.append(name, title, info, warnings);
+  row.append(button, copy, del);
+  return row;
 }
 
 function versionLabel(summary) {
   if (summary.legacy) return 'Версии расчёта в архиве не указаны.';
   return 'Методика ' + summary.methodVersion + ', свойства ' + summary.thermoVersion
-    + ', каталог ' + summary.catalogVersion + ', API ' + summary.apiVersion + '.';
+    + ', правила СТО ' + (summary.stoVersion ?? 'не указаны') + ', каталог ' + summary.catalogVersion + ', API ' + summary.apiVersion + '.';
 }
 
 export function compareSaved(project, result) {

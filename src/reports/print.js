@@ -47,7 +47,7 @@ function printPage(report) {
   groups.className = 'print-fields';
   groups.append(fields('Линия', report.identity), fields('Выбор трубы', report.selection),
     fields('Исходные данные', report.inputs), fields('Расчётные величины', report.properties));
-  const content = [header, groups];
+  const content = [header, element('p', 'Сформировано ' + new Date().toLocaleString('ru')), groups];
   for (const text of report.warnings) {
     const warning = element('p', 'Предупреждение. ' + text);
     warning.className = 'print-warning';

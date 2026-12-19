@@ -19,7 +19,10 @@ export function initReportActions(getContext, adapter) {
   let saved = null;
   let revision = 0;
 
+  let lastProject;
   function setProject(project) {
+    const previous = lastProject === project.id ? scope.value : 'current';
+    lastProject = project.id;
     revision++;
     printLimits.hidden = true;
     printOverride.checked = false;
@@ -70,6 +73,12 @@ export function initReportActions(getContext, adapter) {
       return prepareSaved();
     };
     printOverride.onchange = prepareSaved;
+    if (previous !== 'current') {
+      if ([...scope.options].some(o => o.value === previous && !o.disabled)) {
+        scope.value = previous;
+        prepareSaved();
+      } else notify('Выбранная линия недоступна. Выбран текущий расчёт.');
+    }
   }
 
   function setResult(result, values) {
@@ -102,6 +111,17 @@ export function initReportActions(getContext, adapter) {
   };
 
   function preparePrint() {
+    const schedule = document.getElementById('scheduleDialog');
+    if (schedule.open) {
+      const table = schedule.querySelector('table').cloneNode(true);
+      for (const button of table.querySelectorAll('button')) button.replaceWith(button.textContent);
+      for (const item of table.querySelectorAll('[id]')) item.removeAttribute('id');
+      const heading = document.createElement('h2');
+      heading.textContent = 'Ведомость · ' + document.getElementById('scheduleName').textContent;
+      table.className = 'schedule-print';
+      target.replaceChildren(heading, table);
+      return true;
+    }
     target.textContent = 'Для печати исправьте ошибки и дождитесь завершения расчёта.';
     if (print.disabled) {
       if (scope.value !== 'current') target.textContent = 'Отчёт по сохранённым линиям не готов.';

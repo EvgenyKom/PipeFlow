@@ -42,7 +42,7 @@ export function differences(line, result) {
     if (old.phase !== next.phase) changes.push('состояние среды');
     if (!close(old.pressureAbsPa, next.pressureAbsPa)) changes.push('давление');
     if (old.warnings.join() !== next.warnings.join()) changes.push('предупреждения');
-    if (['methodVersion', 'thermoVersion', 'catalogVersion', 'apiVersion'].some(key => old[key] !== next[key])) {
+    if ((old.stoVersion && old.stoVersion !== next.stoVersion) || ['methodVersion', 'thermoVersion', 'catalogVersion', 'apiVersion'].some(key => old[key] !== next[key])) {
       changes.push('версии');
     }
   }

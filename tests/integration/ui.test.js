@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { localApiAdapter } from '../../src/adapters/localApiAdapter.js';
 import { createCalculation } from '../../src/ui/calculation.js';
-import { convertPressureInput, parseNumber, prepareRequest } from '../../src/ui/form.js';
+import { convertPressureInput, parseNumber, prepareRequest, validDecimalEdit } from '../../src/ui/form.js';
 import { describe } from '../../src/ui/diagnostics.js';
 import { number, pipeSize } from '../../src/ui/format.js';
 import { speedPosition } from '../../src/ui/results.js';
@@ -160,4 +160,32 @@ test.each([
   ['1e', 'kpa', 'bar', '1e'],
 ])('Перевод давления %s из %s в %s', (text, from, to, expected) => {
   expect(convertPressureInput(text, from, to)).toBe(expected);
+});
+
+test('Сводка линии · компактная запись без потери значащих цифр', () => {
+  expect(number(70, 1, 0)).toBe('70');
+  expect(number(70.5, 1, 0)).toBe('70,5');
+  expect(number(1300, 2, 0).replace(/\s/g, ' ')).toBe('1 300');
+  expect(number(12.50, 2, 0)).toBe('12,5');
+  expect(number(12.05, 2, 0)).toBe('12,05');
+  expect(number(0.001, 2, 0)).not.toBe('0');
+  expect(number(2.8, 3)).toBe('2,800');
+});
+
+test.each(['temp', 'flow', 'pressure', 'atm', 'vmin', 'vmax'])('ввод десятичного числа · %s', id => {
+  for (const value of ['', '0', '12', '0,', '.5', '12.3', '1,25']) {
+    expect(validDecimalEdit(id, value)).toBe(true);
+  }
+  for (const value of ['а', '12м', '1e3', '1,2.3', '1..3', '1,,3', '1 2', '1-2', '+2', '--1']) {
+    expect(validDecimalEdit(id, value)).toBe(false);
+  }
+  expect(validDecimalEdit(id, '-0,05')).toBe(id === 'pressure');
+});
+
+test('числовой фильтр наружного диаметра', async () => {
+  const result = await localApiAdapter.calculatePipeline(prepareRequest(sample).request);
+  for (const text of ['426', '426,0', '426.00']) {
+    expect(visibleRows(result, 'showAll', text).map(row => row.pipeId)).toEqual(['426x9']);
+  }
+  expect(visibleRows(result, 'showAll', '42')).toEqual([]);
 });

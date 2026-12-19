@@ -21,8 +21,10 @@ test.each(cases.filter(row => !row.expected.error))('$id · весь сорта�
   const report = createReport(result, values);
   const csv = reportCsv(report);
   const fields = Object.fromEntries([...report.inputs, ...report.properties]);
-  expect(fields['Абсолютное давление, МПа']).toBe(result.state.pressureAbsPa / 1e6);
-  expect(fields['Атмосферное давление, кПа']).toBe(Number(values.atm));
+  const [unit, scale] = { kgf: ['кгс/см²', 98066.5], mpa: ['МПа', 1e6], bar: ['бар', 1e5], kpa: ['МПа', 1e6] }[values.unit];
+  expect(fields['Абсолютное давление, ' + unit]).toBe(result.state.pressureAbsPa / scale);
+  expect(fields['Атмосферное давление, ' + unit]).toBe(Number(values.atm) * 1000 / scale);
+  expect(fields['Давление (изб.), ' + unit]).toBeCloseTo(Number(values.pressure.replace(',', '.')) / (values.unit === 'kpa' ? 1000 : 1), 10);
   expect(fields['Объёмный расход, м³/ч']).toBe(result.volumeFlowM3S * 3600);
   expect(fields['Температура, °C']).toBeCloseTo(result.state.temperatureK - 273.15, 9);
   expect(fields['Массовый расход, т/ч']).toBe(Number(values.flow));
@@ -146,7 +148,7 @@ test('сохраняются совместные предупреждения, 
   expect(result.warnings).toHaveLength(3);
   const csv = reportCsv(report);
   expect(csv).toContain(comparison[0]);
-  expect(csv).toContain('"Давление (изб.), кПа";"898,675"');
+  expect(csv).toContain('"Давление (изб.), МПа";"0,898675"');
   for (const warning of result.warnings) expect(csv).toContain(describe(warning));
 });
 
@@ -162,8 +164,8 @@ test.each(['=1+1', ' \t=1+1', '+42', '-20', '@значение'])('защита 
   const { values, result } = await calculate(cases[16].input, { name, pipeSystem: 'А; «Б» "В"' });
   const csv = reportCsv(createReport(result, values, { projectName: name }));
   expect(csv).toContain(`"Название линии";"'${name}"`);
-  expect(csv).toContain('"Система";"А; «Б» ""В"""');
-  expect(csv).toContain('"Давление (изб.), кПа";"-50"');
+  expect(csv).toContain('"Технологический узел";"А; «Б» ""В"""');
+  expect(csv).toContain('"Давление (изб.), МПа";"-0,05"');
 });
 
 test('отказ расчёта не даёт сформировать отчёт', async () => {
@@ -176,4 +178,22 @@ test('неконечные значения не попадают в CSV', async
   const report = createReport(result, values);
   report.rows[0].cells[3] = Infinity;
   expect(() => reportCsv(report)).toThrow(RangeError);
+});
+
+test('печать проекта сохраняет единицы каждой линии и переводит старые кПа в МПа', async () => {
+  const pipelines = [];
+  for (const [unit, pressure] of [['kgf', '4'], ['mpa', '0,392266'], ['bar', '3,92266'], ['kpa', '392,266']]) {
+    const { values, result } = await calculate(cases[0].input, { unit, pressure, atm: '101,325' });
+    pipelines.push({ id: unit, calculation: { values, manualPipeId: null }, summary: snapshot(result) });
+  }
+  const reports = await savedReports({ name: 'Проект', pipelines }, 'project', localApiAdapter);
+  const labels = ['кгс/см²', 'МПа', 'бар', 'МПа'];
+  const scales = [98066.5, 1e6, 1e5, 1e6];
+  reports.forEach((report, i) => {
+    const fields = Object.fromEntries([...report.inputs, ...report.properties]);
+    expect(fields['Давление (изб.), ' + labels[i]]).toBeCloseTo(392266 / scales[i], 12);
+    expect(fields['Атмосферное давление, ' + labels[i]]).toBeCloseTo(101325 / scales[i], 12);
+    expect(fields['Абсолютное давление, ' + labels[i]]).toBeCloseTo(493591 / scales[i], 12);
+  });
+  expect(pipelines[3].calculation.values).toMatchObject({ unit: 'kpa', pressure: '392,266' });
 });

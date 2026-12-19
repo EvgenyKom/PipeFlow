@@ -74,7 +74,6 @@
 #referenceBody li, .equations { padding: 8px; border-radius: 6px; background: white; text-align: center; }
 .equations { display: flex; flex-wrap: wrap; justify-content: space-evenly; gap: 8px; background: #eaf5fc; font-weight: 600; }
 @media screen and (max-width: 760px) {
-  #reset { margin-left: 0; }
   #reference { margin-left: auto; }
   #referenceDialog header, #referenceDialog nav, #referenceBody { padding-inline: 14px; }
   #referenceDialog button, .report-tools button { padding: 6px 8px; font-size: 13px; }
@@ -87,7 +86,6 @@
 @media screen and (max-width: 450px) {
   #reference { margin-left: 0; }
   .brand { width: 100%; }
-  #reset { margin-left: auto; }
 }
 @page { size: A4 portrait; margin: 13mm 12mm; }
 @media print {

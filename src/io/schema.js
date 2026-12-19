@@ -92,7 +92,8 @@ function checkSummary(summary) {
   }
   const versions = ['methodVersion', 'thermoVersion', 'catalogVersion', 'apiVersion'];
   shape(summary, ['temperatureC', 'pressureAbsPa', 'flowTH', 'phase', 'pipeId', 'velocityMS',
-    'velocityAccepted', 'warnings', ...versions]);
+    'velocityAccepted', 'warnings', ...versions], ['stoVersion']);
+  if (Object.hasOwn(summary, 'stoVersion')) text(summary.stoVersion, 80, true);
   for (const key of versions) text(summary[key], 80, true);
   text(summary.phase, 200, true);
   pipeKey(summary.pipeId);
@@ -106,7 +107,23 @@ function checkSummary(summary) {
 }
 
 function checkProject(project) {
-  shape(project, ['id', 'updatedAt', 'name', 'object', 'comment', 'activePipeId', 'draft', 'pipelines']);
+  shape(project, ['id', 'updatedAt', 'name', 'object', 'comment', 'activePipeId', 'draft', 'pipelines'], ['nodeNames', 'atmosphere']);
+  if (Object.hasOwn(project, 'atmosphere')) {
+    const { atmosphere } = project;
+    shape(atmosphere, ['value', 'locked']);
+    text(atmosphere.value, maxFieldLength, true);
+    const pressure = parseNumber(atmosphere.value);
+    requireValid(Number.isFinite(pressure * 1000) && pressure > 0 && typeof atmosphere.locked === 'boolean'
+      && (!atmosphere.locked || pressure === 101.325), 'Проверьте атмосферное давление проекта.');
+  }
+  if (Object.hasOwn(project, 'nodeNames')) {
+    const names = project.nodeNames;
+    requireValid(Array.isArray(names) && new Set(names).size === names.length);
+    for (const name of names) {
+      text(name, maxFieldLength, true);
+      requireValid(name === name.trim());
+    }
+  }
   identified(project);
   text(project.name, 150, true);
   text(project.object, 150);

@@ -1,4 +1,5 @@
 import { decodeFile, encode, exportDocument, maxBytes, prepareImport } from '../io/files.js';
+import { activeProject } from '../projects/workspace.js';
 import { downloadText } from './download.js';
 
 const byId = id => document.getElementById(id);
@@ -7,7 +8,16 @@ export function initTransfers({ current, getResult, initial, replace, notice }) 
   for (const [id, kind] of [['save', 'calculation'], ['saveProject', 'project'], ['exportLibrary', 'workspace']]) {
     byId(id).onclick = () => {
       try {
-        downloadText(encode(exportDocument(current(), kind, getResult())), 'application/json', 'PipeFlow-' + kind + '.json');
+        const date = new Date();
+        const title = kind === 'workspace' ? 'Все проекты' : activeProject(current()).name;
+        const file = 'PipeFlow-' + title.replace(/[^а-яёa-z0-9 _-]/gi, '_').slice(0, 80) + '-' + kind + '-' + date.toISOString().slice(0, 10);
+        downloadText(encode(exportDocument(current(), kind, getResult())), 'application/json', file + '.json');
+        if (kind === 'workspace') {
+          byId(id).dispatchEvent(new Event('exported'));
+          const stamp = date.toLocaleString('ru');
+          byId('lastBackup').textContent = 'Последняя выгрузка всех проектов · ' + stamp;
+          try { localStorage.setItem('pipeflow-export-date', stamp); } catch { /* Хранилище недоступно. */ }
+        }
         notice('Файл передан браузеру. Проверьте сохранённую копию в загрузках.');
       } catch (error) {
         notice('Выгрузка не выполнена. ' + error.message);
@@ -15,6 +25,10 @@ export function initTransfers({ current, getResult, initial, replace, notice }) 
     };
   }
 
+  try {
+    const stamp = localStorage.getItem('pipeflow-export-date');
+    if (stamp) byId('lastBackup').textContent = 'Последняя выгрузка всех проектов · ' + stamp;
+  } catch { /* Хранилище недоступно. */ }
   const input = byId('load');
   let restore = false;
   function choose(replaceAll) {

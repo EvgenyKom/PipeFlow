@@ -11,7 +11,7 @@ const inputIds = {
 };
 
 const names = {
-  name: 'Название линии', pipeSystem: 'Система', purpose: 'Назначение', mode: 'Режим',
+  name: 'Название линии', pipeSystem: 'Технологический узел', purpose: 'Назначение', mode: 'Режим',
   unit: 'Единица давления', catalog: 'Сортамент',
   flow: 'Массовый расход', vmin: 'Минимальная скорость', vmax: 'Максимальная скорость',
   pressure: 'Рабочее давление', atm: 'Атмосферное давление', temp: 'Температура',
@@ -56,7 +56,7 @@ export function diagnostics(target, items, form) {
     const input = form?.elements.namedItem(inputIds[item.field] ?? item.field);
     if (input) {
       input.setAttribute('aria-invalid', 'true');
-      if (input.id === 'atm') form.querySelector('#atmDetails').open = true;
+      if (input.id === 'atm') text.textContent += ' Проверьте давление в настройках проекта.';
     }
     return text;
   }));

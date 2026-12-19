@@ -1,6 +1,11 @@
+import { changeNode } from '../projects/nodes.js';
+import { initSchedule } from './schedule.js';
+import { displayGauge } from '../reports/pressures.js';
 import './styles/projects.css';
+import { restrictDecimalInput, parseNumber, convertPressureInput } from './form.js';
+import { prepareAtmosphere, differs } from './projectAtmosphere.js';
 import {
-  activeProject, activeLine, newProject, workspace, openLine, deleteLine, saveLine, sameCalculation, sameInput, dirtyDraft, maxProjects,
+  activeProject, activeLine, projectAtmosphere, projectTemplate, projectNodes, newProject, workspace, openLine, duplicateLine, deleteLine, saveLine, sameCalculation, sameInput, dirtyDraft, maxProjects,
 } from '../projects/workspace.js';
 import { localWorkspace } from '../storage/localWorkspace.js';
 import { maxFieldLength, oversizedFields } from '../projects/fields.js';
@@ -15,14 +20,18 @@ function message(id, text) {
   byId(id).hidden = !text;
 }
 
+let noticeTimer;
 function notice(text) {
+  clearTimeout(noticeTimer);
+  if (text) noticeTimer = setTimeout(() => message('projectNotice', ''), 6500);
   message('projectNotice', text);
 }
 
-export function initProjects({ form, read, sync, calculate, setProject }) {
+export function initProjects({ adapter, form, read, sync, calculate, setProject }) {
   const initial = { values: read(), manualPipeId: null, atmLocked: true };
   const blank = structuredClone(initial);
-  blank.values.name = 'Новый трубопровод';
+  blank.values.name = '';
+  blank.values.flow = '';
   const store = localWorkspace(() => window.localStorage);
   const loaded = store.load();
   let state = loaded.state ?? workspace(newProject('Первый проект', initial));
@@ -32,9 +41,15 @@ export function initProjects({ form, read, sync, calculate, setProject }) {
   let timer;
   let pending = false;
   let storageError = loaded.error ?? '';
+  let changesSinceBackup = 0;
+  byId('exportLibrary').addEventListener('exported', () => {
+    changesSinceBackup = 0;
+    byId('backupNow').hidden = !storageError;
+  });
 
   function storageStatus(error, advice = 'Скачайте JSON до закрытия страницы.') {
     storageError = error;
+    byId('backupNow').hidden = !error && changesSinceBackup < 25;
     message('storageWarning', error && error + ' Изменения только в памяти. ' + advice);
   }
   function flush() {
@@ -48,6 +63,10 @@ export function initProjects({ form, read, sync, calculate, setProject }) {
       return;
     }
     storageStatus(store.save(state));
+    if (!storageError && ++changesSinceBackup === 25) {
+      byId('backupNow').hidden = false;
+      notice('Пора обновить резервную копию. Скачайте все проекты через «Файлы».');
+    }
   }
   function persist(immediate = false, touch = true) {
     if (touch) project().updatedAt = new Date().toISOString();
@@ -80,18 +99,30 @@ export function initProjects({ form, read, sync, calculate, setProject }) {
     result = response;
     const line = activeLine(project());
     const isDirty = dirty();
-    byId('savePipe').disabled = !result;
-    byId('savePipe').textContent = line?.summary.legacy ? 'Сохранить копию' : line ? 'Обновить линию' : 'Сохранить линию';
+    comparison = compareSaved(project(), result);
+    const copy = line && (line.summary.legacy || comparison.mismatch);
+    const save = byId('savePipe');
+    save.disabled = !result;
+    save.hidden = Boolean(line && !isDirty && !copy && !comparison.missing);
+    save.textContent = copy ? 'Сохранить копию' : line ? 'Обновить линию' : 'Сохранить линию';
     byId('draftState').textContent = line && isDirty ? 'Есть несохранённые изменения' : '';
     byId('discard').hidden = !line || !isDirty;
-    comparison = compareSaved(project(), result);
-    if (line && comparison.mismatch) byId('savePipe').textContent = 'Сохранить копию';
+    if (differs(project().draft, projectAtmosphere(project()))) {
+      comparison.messages.push('Атмосферное давление линии отличается от настройки проекта. В расчёте использовано значение линии.');
+    }
     message('comparison', comparison.messages.join(' '));
   }
 
   function recalculate(choice = project().draft.manualPipeId) {
     const draft = project().draft;
-    const next = { ...draft, values: read(), atmLocked: byId('atmLocked').checked, manualPipeId: choice };
+    const values = read();
+    // Открытие старой линии не должно создавать правку только из-за единицы на экране.
+    if (draft.values.unit === 'kpa' && values.unit === 'mpa'
+        && values.pressure === displayGauge(draft.values).pressure) {
+      values.unit = 'kpa';
+      values.pressure = draft.values.pressure;
+    }
+    const next = { ...draft, values, manualPipeId: choice };
     if (!sameInput(draft, next)) {
       if (!sameCalculation(draft, next)) delete next.referenceSummary;
       project().draft = next;
@@ -107,6 +138,7 @@ export function initProjects({ form, read, sync, calculate, setProject }) {
     if (response.selectionMode === 'automatic' && draft.manualPipeId && !draft.original
         && activeLine(project())?.calculation.manualPipeId !== draft.manualPipeId) {
       draft.manualPipeId = null;
+      response = { ...response, warnings: response.warnings.filter(item => item.code !== 'MANUAL_PIPE_NOT_FOUND') };
       persist();
     }
     showDraft(response);
@@ -123,23 +155,119 @@ export function initProjects({ form, read, sync, calculate, setProject }) {
 
   function list() {
     const current = project();
-    renderLibrary(current, line => {
-      if (!allowDiscard()) return;
-      openLine(current, line);
-      activate();
-    }, line => {
+    renderLibrary(current, selectLine, line => {
       if (!confirm('Удалить из реестра линию «' + line.calculation.values.name + '»?')) return;
       deleteLine(current, line.id);
       persist(true);
       refresh();
       showDraft(result);
-    });
+    }, async line => {
+      let source = line;
+      if (dirty() && current.activePipeId === line.id) {
+        const dialog = byId('copyDialog');
+        byId('copyDraft').disabled = !result || comparison.missing;
+        dialog.returnValue = 'cancel';
+        dialog.showModal();
+        await new Promise(resolve => {
+          dialog.oncancel = resolve;
+          dialog.querySelector('form').onsubmit = event => {
+            event.preventDefault();
+            dialog.close(event.submitter.value);
+            resolve();
+          };
+        });
+        if (dialog.returnValue === 'draft') {
+          if (!result.selected?.velocityAccepted && !confirm('Создать копию без подтверждения по скорости?')) return;
+          const temp = structuredClone(current);
+          if (!temp.draft.values.name.trim()) temp.draft.values.name = line.calculation.values.name;
+          saveLine(temp, result);
+          source = activeLine(temp);
+        } else if (dialog.returnValue !== 'saved' || !allowDiscard()) return;
+      } else if (!allowDiscard()) return;
+      const updated = structuredClone(current);
+      try {
+        duplicateLine(updated, source);
+        const next = { ...state, projects: state.projects.map(item => item === current ? updated : item) };
+        encode(next);
+        state = next;
+      } catch (error) {
+        notice(error.message);
+        return;
+      }
+      activate();
+      notice('Копия линии добавлена в реестр проекта.');
+    }, startLine, name => {
+      if (current.pipelines.some(line => line.calculation.values.pipeSystem.trim() === name)) return;
+      if (!confirm('Удалить пустой узел «' + name + '»?')) return;
+      current.nodeNames = current.nodeNames.filter(item => item !== name);
+      if (!current.nodeNames.length) delete current.nodeNames;
+      persist(true);
+      refresh();
+    }, manageNode);
+    byId('showActive').hidden = !current.activePipeId || !!byId('libraryList').querySelector('.active');
   }
+
+  byId('showActive').onclick = () => {
+    byId('librarySearch').value = '';
+    list();
+    const row = byId('libraryList').querySelector('.active');
+    row.closest('details').open = true;
+    row.querySelector('button').focus();
+  };
+  function selectLine(line) {
+    if (line.id === project().activePipeId) {
+      byId('name').focus();
+      return true;
+    }
+    if (!allowDiscard()) return false;
+    openLine(project(), line);
+    activate();
+    return true;
+  }
+  initSchedule(project, selectLine);
+  byId('backupNow').onclick = () => byId('exportLibrary').click();
+
+  const actions = byId('projectActions');
 
   function refresh() {
     setProject(project());
-    byId('projectSelect').replaceChildren(...state.projects.map(item =>
-      new Option(item.name + ' · ' + item.pipelines.length, item.id, false, item.id === state.activeProjectId)));
+    byId('currentProject').textContent = project().name;
+    const tree = byId('projectTree');
+    const branch = byId('branch');
+    tree.replaceChildren();
+    for (const item of state.projects) {
+      const current = item.id === state.activeProjectId;
+      const button = document.createElement('button');
+      button.className = 'project-node';
+      button.textContent = item.name;
+      button.prepend(document.querySelector('.line-path > .icon').cloneNode(true));
+      const count = document.createElement('span');
+      count.textContent = item.pipelines.length;
+      button.append(count);
+      if (current) {
+        button.setAttribute('aria-current', 'true');
+        button.setAttribute('aria-expanded', 'true');
+        button.setAttribute('aria-controls', 'branch');
+        branch.hidden = false;
+      }
+      button.onclick = () => {
+        if (current) {
+          branch.hidden = !branch.hidden;
+          button.setAttribute('aria-expanded', String(!branch.hidden));
+        } else {
+          state.activeProjectId = item.id;
+          activate(true, false);
+        }
+      };
+      if (current) {
+        const heading = document.createElement('div');
+        heading.className = 'project-heading';
+        heading.append(button, actions);
+        tree.append(heading, branch);
+      } else {
+        tree.append(button);
+      }
+    }
     byId('projectDescription').textContent = [project().object, project().comment].filter(Boolean).join(' · ');
     list();
   }
@@ -147,9 +275,8 @@ export function initProjects({ form, read, sync, calculate, setProject }) {
   function activate(write = true, touch = true) {
     byId('stoOverride').checked = false;
     const draft = project().draft;
-    for (const [id, value] of Object.entries(draft.values)) form.elements.namedItem(id).value = value;
-    byId('atmLocked').checked = draft.atmLocked;
-    byId('atmDetails').open = !draft.atmLocked;
+    for (const [id, value] of Object.entries(displayGauge(draft.values))) form.elements.namedItem(id).value = value;
+    project().atmosphere ??= projectAtmosphere(project());
     byId('diameterFilter').value = '';
     byId('onlyPass').checked = true;
     byId('librarySearch').value = '';
@@ -161,31 +288,118 @@ export function initProjects({ form, read, sync, calculate, setProject }) {
   }
 
   byId('librarySearch').oninput = list;
-  byId('projectSelect').onchange = event => {
-    state.activeProjectId = event.target.value;
-    activate(true, false);
-  };
+
   byId('discard').onclick = () => {
     if (!allowDiscard()) return;
     openLine(project(), activeLine(project()));
     activate();
   };
   function newDraft(template) {
-    project().draft = structuredClone(template);
+    project().draft = structuredClone(projectTemplate(project(), template));
     project().activePipeId = null;
     activate();
   }
-  byId('newPipe').onclick = () => { if (allowDiscard()) newDraft(blank); };
+  function startLine(node) {
+    if (!allowDiscard()) return;
+    newDraft({ ...blank, values: { ...blank.values, pipeSystem: node } });
+    byId('name').select();
+  }
+  byId('newPipe').onclick = () => startLine(project().draft.values.pipeSystem.trim());
+
+  const nodeDialog = byId('nodeDialog');
+  const nodeName = byId('nodeName');
+  let sourceNode;
+  const action = byId('nodeAction');
+  const target = byId('nodeTarget');
+  action.onchange = () => {
+    byId('nodeTargetLabel').hidden = action.value !== 'move';
+    nodeName.disabled = action.value === 'delete';
+    nodeName.setCustomValidity('');
+    nodeName.value = sourceNode + (action.value === 'copy' ? ' (копия)' : '');
+  };
+  byId('newNode').onclick = () => manageNode('');
+  function manageNode(name) {
+    sourceNode = name;
+    byId('nodeTitle').textContent = name ? 'Узел «' + name + '»' : 'Новый технологический узел';
+    byId('applyNode').textContent = name ? 'Применить' : 'Создать узел';
+    byId('nodeActionLabel').hidden = !name;
+    target.replaceChildren(...state.projects.filter(p => p !== project()).map(p => new Option(p.name, p.id)));
+    action.querySelector('[value=move]').disabled = !target.options.length;
+    action.value = 'rename';
+    action.onchange();
+    nodeName.setCustomValidity('');
+    nodeDialog.showModal();
+  };
+  byId('cancelNode').onclick = () => nodeDialog.close();
+  nodeName.oninput = () => nodeName.setCustomValidity('');
+  byId('nodeEditor').onsubmit = event => {
+    event.preventDefault();
+    const name = nodeName.value.trim();
+    const current = project();
+    if (sourceNode) {
+      const dest = action.value === 'move' ? state.projects.find(p => p.id === target.value) : current;
+      const count = current.pipelines.filter(l => l.calculation.values.pipeSystem.trim() === sourceNode).length;
+      const merge = action.value !== 'delete' && projectNodes(dest).includes(name);
+      if (!name || (name === sourceNode && dest === current && action.value !== 'delete')) {
+        nodeName.setCustomValidity('Введите новое название узла.');
+        nodeName.reportValidity();
+        return;
+      }
+      const question = action.selectedOptions[0].textContent + ' «' + sourceNode + '»? Линий — ' + count
+        + (merge ? '. Объединить с узлом «' + name + '»?' : '')
+        + (dest !== current ? '. Проект «' + dest.name + '». Исходные давления линий сохранятся.' : '');
+      if (!confirm(question)) return;
+      try {
+        const next = changeNode(state, sourceNode, name, action.value, dest.id);
+        encode(next);
+        state = next;
+        nodeDialog.close();
+        activate();
+      } catch (error) { alert(error.message); }
+      return;
+    }
+    if (!name || projectNodes(current).includes(name)) {
+      nodeName.setCustomValidity(name ? 'В проекте уже есть такой узел.' : 'Введите название узла.');
+      nodeName.reportValidity();
+      return;
+    }
+    const updated = { ...current, nodeNames: [...(current.nodeNames ?? []), name] };
+    const next = { ...state, projects: state.projects.map(item => item === current ? updated : item) };
+    try {
+      encode(next);
+    } catch (error) {
+      nodeName.setCustomValidity(error.message);
+      nodeName.reportValidity();
+      return;
+    }
+    state = next;
+    nodeDialog.close();
+    byId('librarySearch').value = '';
+    persist(true);
+    refresh();
+    const added = [...byId('libraryList').querySelectorAll('[data-system]')]
+      .find(group => group.dataset.system === name);
+    added?.parentElement.querySelector('.add-line')?.focus();
+  };
   byId('reset').onclick = () => {
     if (confirm('Заменить текущий черновик исходным примером?')) newDraft(initial);
   };
 
   byId('savePipe').onclick = () => {
     if (!result) return;
+    if (!project().draft.values.name.trim()) {
+      notice('Введите название линии.');
+      byId('name').focus();
+      return;
+    }
     const current = project();
     const line = activeLine(current);
     const copy = Boolean(line && (line.summary.legacy || comparison.mismatch));
     const questions = [];
+    if (current.pipelines.some(p => p.id !== current.activePipeId && p.calculation.values.name.trim() === current.draft.values.name.trim()
+        && p.calculation.values.pipeSystem.trim() === current.draft.values.pipeSystem.trim())) {
+      questions.push('В этом узле уже есть линия с таким названием. Продолжить?');
+    }
     if (!line && comparison.mismatch) questions.push('Результат отличается от файла. Сохранить текущий пересчёт?');
     if (copy) questions.push('Исходная сводка останется в реестре. Создать отдельную линию с пересчётом?');
     if (comparison.missing) questions.push('Заменить отсутствующий размер результатом автоподбора?');
@@ -213,6 +427,18 @@ export function initProjects({ form, read, sync, calculate, setProject }) {
   };
 
   const dialog = byId('projectDialog');
+  const atm = byId('projectAtm');
+  const standard = byId('atmLocked');
+  const applyAll = byId('applyAtmosphere');
+  const rememberAtm = restrictDecimalInput(atm);
+  let customAtm;
+  standard.onchange = () => {
+    if (standard.checked) customAtm = atm.value;
+    atm.disabled = standard.checked;
+    atm.value = standard.checked ? atm.defaultValue : customAtm;
+    rememberAtm();
+    if (!atm.disabled) atm.select();
+  };
   let creating = false;
   function edit(create) {
     creating = create;
@@ -221,26 +447,79 @@ export function initProjects({ form, read, sync, calculate, setProject }) {
     byId('projectName').value = create ? '' : project().name;
     byId('projectObject').value = create ? '' : project().object;
     byId('projectComment').value = create ? '' : project().comment;
+    const setting = create ? { value: initial.values.atm, locked: true } : projectAtmosphere(project());
+    customAtm = atm.value = convertPressureInput(setting.value, 'kpa', 'mpa');
+    standard.checked = atm.disabled = setting.locked;
+    rememberAtm();
+    const mixed = !create && ((!activeLine(project())?.summary.legacy && differs(project().draft, setting))
+      || project().pipelines.some(line => !line.summary.legacy && differs(line.calculation, setting)));
+    applyAll.checked = false;
+    applyAll.parentElement.hidden = !mixed;
+    byId('atmAdvice').textContent = create ? '' : (mixed ? 'Есть значения, отличные от давления проекта. ' : '')
+      + 'При смене давления линии будут пересчитаны после подтверждения. Архивные записи сохранят исходное давление.';
+    message('projectError', '');
     dialog.showModal();
   }
   byId('newProject').onclick = () => edit(true);
   byId('editProject').onclick = () => edit(false);
   byId('cancelProject').onclick = () => dialog.close();
-  byId('projectEditor').onsubmit = event => {
+  byId('projectEditor').onsubmit = async event => {
     event.preventDefault();
     const name = byId('projectName').value.trim();
     if (!name) return;
-    if (creating) {
-      const item = newProject(name, blank);
-      state.projects.push(item);
-      state.activeProjectId = item.id;
+    const pressure = parseNumber(atm.value);
+    if (!(pressure > 0) || !Number.isFinite(pressure * 1e6)) {
+      message('projectError', 'Введите положительное атмосферное давление в МПа.');
+      return;
     }
-    Object.assign(project(), { name, object: byId('projectObject').value, comment: byId('projectComment').value });
-    dialog.close();
-    if (creating) activate();
-    else {
-      refresh();
-      persist(true);
+    const current = project();
+    const previous = projectAtmosphere(current);
+    const unchanged = !creating && atm.value === convertPressureInput(previous.value, 'kpa', 'mpa');
+    const value = unchanged ? previous.value : convertPressureInput(atm.value, 'mpa', 'kpa');
+    const setting = { value, locked: standard.checked };
+    const changed = !creating && (parseNumber(previous.value) !== parseNumber(value) || applyAll.checked);
+    const submit = byId('applyProject');
+    submit.disabled = true;
+    try {
+      let item;
+      if (creating) {
+        item = newProject(name, blank);
+        item.atmosphere = setting;
+        item.draft = projectTemplate(item, blank);
+      } else if (changed) {
+        const { updated, count, archives, changes } = await prepareAtmosphere(current, setting, adapter);
+        if (!dialog.open) return;
+        const lines = [
+          'Применить атмосферное давление ' + atm.value + ' МПа к проекту?',
+          'Избыточное давление останется прежним. Могут измениться плотность, скорость и типоразмер.',
+          'Сохранённых линий к пересчёту — ' + count + '. Черновик сохранит остальные параметры.',
+        ];
+        if (archives) lines.push('Архивных линий без изменений — ' + archives + '.');
+        if (count && count <= 8) {
+          lines.push('Линии — ' + current.pipelines.filter(line => !line.summary.legacy && differs(line.calculation, setting))
+            .map(line => line.calculation.values.name).join(', ') + '.');
+        }
+        if (changes.length) lines.push(...changes);
+        if (!confirm(lines.join('\n'))) return;
+        item = updated;
+      } else {
+        item = { ...current, atmosphere: setting };
+      }
+      Object.assign(item, { name, object: byId('projectObject').value, comment: byId('projectComment').value });
+      const projects = creating ? [...state.projects, item] : state.projects.map(p => p === current ? item : p);
+      const next = { ...state, projects, activeProjectId: item.id };
+      encode(next);
+      state = next;
+      dialog.close();
+      if (creating || changed) activate();
+      else {
+        refresh();
+        persist(true);
+      }
+    } catch (error) {
+      message('projectError', 'Изменения проекта не сохранены. ' + error.message);
+    } finally {
+      submit.disabled = false;
     }
   };
   byId('deleteProject').onclick = () => {
@@ -251,14 +530,12 @@ export function initProjects({ form, read, sync, calculate, setProject }) {
     activate();
   };
 
-  for (const id of ['manage', 'files']) {
-    const toggle = byId(id);
-    toggle.onclick = () => {
-      const target = byId(toggle.getAttribute('aria-controls'));
-      target.hidden = !target.hidden;
-      toggle.setAttribute('aria-expanded', String(!target.hidden));
-    };
-  }
+  const files = byId('files');
+  files.onclick = () => {
+    const target = byId('transfers');
+    target.hidden = !target.hidden;
+    files.setAttribute('aria-expanded', String(!target.hidden));
+  };
   initTransfers({
     current: () => state, getResult: () => result, initial: blank, notice,
     replace(next) {

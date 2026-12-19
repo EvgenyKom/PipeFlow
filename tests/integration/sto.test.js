@@ -124,3 +124,9 @@ test('СТО · проверка параметров запроса и нево
   expect(invalid.errors.map(item => item.code)).toEqual(['TEMPERATURE_OUT_OF_RANGE', 'STO_LIMIT']);
   expect(run({}, null, true).sto.override).toBe(false);
 });
+
+test('для общего размера выход за условия указывается у конкретной таблицы', () => {
+  const values = { ...base, pressure: '1,7' };
+  const report = createReport(run(values, '426x9', true), values);
+  expect(report.rows.find(r => r.chosen).cells.at(-1)).toContain('1, 2, 3 (вне условий: давление)');
+});

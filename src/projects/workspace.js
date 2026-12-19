@@ -1,5 +1,6 @@
+import limits from '../data/stoLimits.json' with { type: 'json' };
 import { kgPerSecondToTonnesPerHour } from '../units/flow.js';
-import { parseNumber } from './fields.js';
+import { maxFieldLength, parseNumber } from './fields.js';
 import { pressureToPa } from '../units/pressure.js';
 import { kelvinToCelsius } from '../units/temperature.js';
 
@@ -21,6 +22,16 @@ export function workspace(project) {
 
 export function activeProject(state) {
   return state.projects.find(project => project.id === state.activeProjectId);
+}
+
+// Сохранённые линии старых проектов уже содержат имя узла в pipeSystem.
+export function projectNodes(project) {
+  const names = new Set(project.nodeNames);
+  for (const line of project.pipelines) {
+    const name = line.calculation.values.pipeSystem.trim();
+    if (name) names.add(name);
+  }
+  return [...names].sort((a, b) => a.localeCompare(b, 'ru'));
 }
 
 export function activeLine(project) {
@@ -52,11 +63,26 @@ export function sameCalculation(a, b) {
     .every(key => ['name', 'pipeSystem', 'pressure', 'unit'].includes(key) || a.values[key] === b.values[key]);
 }
 
+export function projectAtmosphere(project) {
+  if (project.atmosphere) return project.atmosphere;
+  const { values, atmLocked } = project.draft;
+  const pressure = parseNumber(values.atm);
+  return pressure > 0 && Number.isFinite(pressure * 1000)
+    ? { value: values.atm, locked: atmLocked }
+    : { value: '101,325', locked: true };
+}
+
+export function projectTemplate(project, template) {
+  const { value, locked } = projectAtmosphere(project);
+  return { ...template, values: { ...template.values, atm: value }, atmLocked: locked };
+}
+
 export function dirtyDraft(project, initial, blank) {
   const line = activeLine(project);
   const draft = project.draft;
   return line ? !sameInput(line.calculation, draft)
-    : Boolean(draft.original) || (!sameInput(initial, draft) && !sameInput(blank, draft));
+    : Boolean(draft.original) || (!sameInput(projectTemplate(project, initial), draft)
+      && !sameInput(projectTemplate(project, blank), draft));
 }
 
 export function snapshot(result) {
@@ -70,7 +96,7 @@ export function snapshot(result) {
     velocityMS: selected?.velocityMS ?? null,
     velocityAccepted: selected?.velocityAccepted ?? false,
     warnings: result.warnings.map(item => item.code),
-    methodVersion: result.methodVersion, thermoVersion: state.thermoVersion,
+    stoVersion: limits.version, methodVersion: result.methodVersion, thermoVersion: state.thermoVersion,
     catalogVersion: result.catalogVersion, apiVersion: result.apiVersion,
   };
 }
@@ -95,6 +121,24 @@ export function saveLine(project, result) {
 export function openLine(project, line) {
   project.activePipeId = line.id;
   project.draft = structuredClone(line.calculation);
+}
+
+export function duplicateLine(project, source) {
+  if (project.pipelines.length >= maxLines) throw new Error('В проекте уже 1000 линий.');
+  const copy = structuredClone(source);
+  copy.id = newId();
+  copy.updatedAt = timestamp();
+  const values = copy.calculation.values;
+  const names = new Set(project.pipelines.map(line => line.calculation.values.name));
+  const base = values.name.trim() || 'Без названия';
+  let index = 1;
+  do {
+    const suffix = index === 1 ? ' (копия)' : ' (копия ' + index + ')';
+    values.name = base.slice(0, maxFieldLength - suffix.length).trimEnd() + suffix;
+    index++;
+  } while (names.has(values.name));
+  project.pipelines.push(copy);
+  openLine(project, copy);
 }
 
 export function deleteLine(project, id) {

@@ -66,3 +66,21 @@ test('код и стили встроены в документ', () => {
   // Граница слова отделяет CSS url(...) от браузерного метода createObjectURL(...).
   expect(html).not.toMatch(/@import\b|\burl\(\s*["']?(?!["']|data:|#)[^\s"')]/i);
 });
+
+test('Контурные значки масштабируются в пределах сетки 24 × 24', () => {
+  const icons = output[0].source.match(/<svg class="icon"[^>]*>/g);
+  expect(icons.length).toBeGreaterThan(0);
+  for (const tag of icons) {
+    expect(tag).toContain('viewBox="0 0 24 24"');
+    expect(tag).toContain('aria-hidden="true"');
+  }
+});
+
+test('инструкция и оба снимка встроены в HTML, индикатор режима запуска убран', () => {
+  const html = output[0].source;
+  expect(html).toContain('id="guide"');
+  expect(html).toContain('id="guideDialog"');
+  expect(html.match(/data:image\/webp;base64,/g)).toHaveLength(2);
+  expect(html).not.toContain('id="launch"');
+  expect(html).not.toContain('Автономный режим');
+});

@@ -50,8 +50,63 @@ export function convertPressureInput(text, from, to) {
   return String(converted).replace('.', ',');
 }
 
+// При редактировании допустимы промежуточные значения, например «0,» и «-».
+// Проверка законченного числа и разбор старых проектов остаются в parseNumber.
+export function validDecimalEdit(id, text) {
+  return id === 'pressure' ? /^-?\d*(?:[.,]\d*)?$/.test(text) : /^\d*(?:[.,]\d*)?$/.test(text);
+}
+
+export function restrictDecimalInput(field) {
+  let previous = { value: field.value };
+  function rejected() {
+    const warning = document.getElementById('inputWarning');
+    field.after(warning);
+    warning.textContent = 'Ввод отклонён. Осталось ' + (field.value || 'пустое поле') + '.';
+    warning.hidden = false;
+  }
+  field.addEventListener('blur', () => { document.getElementById('inputWarning').hidden = true; });
+  field.addEventListener('paste', event => {
+    const raw = event.clipboardData?.getData('text/plain');
+    if (!raw) return;
+    const clean = raw.trim().replace(/^(-?\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?)$/, s => s.replace(/\s/g, ''));
+    const next = field.value.slice(0, field.selectionStart) + clean + field.value.slice(field.selectionEnd);
+    if (!validDecimalEdit(field.id, next) || next.length > maxFieldLength) {
+      event.preventDefault();
+      rejected();
+    } else if (clean !== raw) {
+      event.preventDefault();
+      field.setRangeText(clean, field.selectionStart, field.selectionEnd, 'end');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  field.addEventListener('beforeinput', event => {
+    const { value, selectionStart: start, selectionEnd: end } = field;
+    previous = { value, start, end };
+    if (!event.inputType.startsWith('insert') || event.data == null) return;
+    const next = value.slice(0, start) + event.data + value.slice(end);
+    if (!validDecimalEdit(field.id, next)) { event.preventDefault(); rejected(); }
+  });
+
+  // При вставке и вводе с экранной клавиатуры beforeinput иногда нельзя отменить.
+  field.addEventListener('input', event => {
+    const before = previous;
+    if (!event.inputType?.startsWith('insert') || validDecimalEdit(field.id, field.value)) {
+      document.getElementById('inputWarning').hidden = true;
+      previous = { value: field.value };
+      return;
+    }
+    field.value = before.value;
+    field.setSelectionRange(before.start ?? field.value.length, before.end ?? field.value.length);
+    rejected();
+    event.stopPropagation();
+  });
+  return () => { previous = { value: field.value }; };
+}
+
 export function initForm(form) {
   const fields = form.elements;
+  const rememberInputs = ['temp', 'flow', 'pressure', 'vmin', 'vmax']
+    .map(id => restrictDecimalInput(fields.namedItem(id)));
   function options(select, items) {
     select.replaceChildren(...items.map(item => new Option(item.label, item.id)));
     select.options[0].defaultSelected = true;
@@ -83,11 +138,8 @@ export function initForm(form) {
     // Скрытое поле также входит в JSON. Оставляем его доступным для исправления.
     fields.temp.disabled = saturated && fields.temp.value.length <= maxFieldLength;
     form.querySelector('#temperatureField').hidden = fields.temp.disabled;
-    if (fields.atm.value.length > maxFieldLength) fields.atmLocked.checked = false;
-    fields.atm.disabled = fields.atmLocked.checked;
-    if (fields.atm.disabled && parseNumber(fields.atm.value) !== 101.325) fields.atm.value = fields.atm.defaultValue;
-    form.querySelector('#atmSummary').textContent =
-      'Атмосферное давление · ' + (fields.atm.value.replace('.', ',') || '—') + ' кПа';
+    // Учитываем программную загрузку линии и смену единиц без события input.
+    for (const remember of rememberInputs) remember();
   }
 
   function read() {

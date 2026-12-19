@@ -1,0 +1,228 @@
+@media screen {
+  :root { --blue: #105fb8; --surface: white; --soft: #edf4fc; --ink: #122942; --muted: #536780; }
+  .wrap { width: min(1640px, 97%); }
+  .bar { min-height: 70px; gap: 12px; }
+  .bar h1 { padding-left: 16px; }
+  #schedule { margin-left: auto; }
+  #savePipe::before { content: ""; width: 14px; height: 14px; border: 1.5px solid; border-radius: 2px; background: linear-gradient(white,white) center top / 8px 4px no-repeat, linear-gradient(white,white) center bottom / 9px 6px no-repeat; }
+  .shell { display: grid; grid-template-columns: clamp(280px, 24vw, 380px) minmax(0, 1fr); gap: 20px; margin-block: 18px; align-items: start; }
+  .shell main, .results { display: grid; min-width: 0; grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .panel, .workspace, #transfers { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+  .workspace { position: sticky; top: 10px; padding: 14px; max-height: calc(100vh - 24px); overflow: auto; overflow-wrap: anywhere; }
+  .workspace button { width: 100%; }
+  .workspace h2 { font-size: 18px; padding: 6px 3px; }
+  #newNode { margin-block: 4px 8px; }
+  #libraryList .node { position: relative; }
+  #libraryList .node summary { padding-right: 36px; line-height: 22px; }
+  #libraryList .add-line {
+    position: absolute; right: 0; top: 5px; width: 30px; min-height: 28px;
+    color: var(--blue); padding: 0; font-size: 18px;
+  }
+  #libraryList .node article { margin-left: 12px; }
+  #libraryList .node article:not(.active) { border-left-color: var(--line); }
+  #newProject, #newPipe { margin: 10px 0; }
+  #projectDescription { font-size: 13px; color: var(--muted); margin: 4px; }
+  .library-search { position: relative; }
+  .library-search .icon { position: absolute; top: 16px; left: 10px; pointer-events: none; }
+  #librarySearch { margin: 6px 0; padding-left: 34px; }
+  .field-title, #projectTree .project-node, #libraryList .line-title { display: flex; align-items: center; gap: 5px; }
+  .field-title .icon, .project-node .icon, #libraryList .icon, .library-search .icon {
+    width: 17px; height: 17px; transform: none; vertical-align: middle;
+  }
+  #libraryList summary .icon { margin-right: 5px; }
+  #libraryList article :is(.remove, .duplicate) { position: absolute; top: 5px; right: 8px; width: 29px; color: var(--muted); }
+  #libraryList article :is(.remove, .duplicate) .icon { color: currentColor; }
+  #libraryList article .duplicate { right: 40px; }
+  #libraryList article .duplicate:is(:hover, :focus-visible) { color: var(--blue); background: var(--soft); }
+  #libraryList article .remove:is(:hover, :focus-visible) { color: #b43131; background: #ffe9e9; }
+  #projectTree .project-node {
+    justify-content: start; text-align: left; padding: 8px; border: 0; color: var(--ink); font-size: 15px;
+  }
+  .project-node::before { content: "▸"; color: var(--muted); }
+  .project-node[aria-expanded=true]::before { content: "▾"; }
+  .project-node span { margin-left: auto; font-size: 12px; color: var(--muted); }
+  #projectTree .project-node[aria-current] { background: var(--soft); color: var(--blue); }
+  .project-heading { display: flex; align-items: center; border-radius: 7px; background: var(--soft); }
+  #projectActions { display: flex; flex: none; gap: 2px; padding-right: 3px; }
+  #projectActions button { width: 34px; min-height: 34px; padding: 0; border: 0; background: transparent; }
+  #projectActions button:hover { background: var(--surface); }
+  #projectActions .icon { color: currentColor; }
+  #branch { padding-left: 10px; margin: 4px 0 10px 9px; border-left: 1px solid var(--line); }
+  #libraryList { font-size: 13px; color: var(--muted); }
+  #libraryList details { padding: 4px 0; background: transparent; }
+  #libraryList summary { color: var(--ink); font-weight: 600; padding: 4px; }
+  #libraryList article { position: relative; border-left: 3px solid transparent; border-radius: 5px; }
+  #libraryList article.active { background: var(--soft); border-color: var(--blue); }
+  #libraryList article:has(.open-line:is(:hover, :focus-visible)) { background: var(--soft); }
+  #libraryList .open-line {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 5px 8px;
+    text-align: left; border: 0; background: transparent; color: var(--muted);
+    font-size: 12px; font-weight: 400; line-height: 1.45;
+  }
+  #libraryList .line-title { min-height: 28px; padding-right: 67px; font-size: 14px; font-weight: 600; color: var(--ink); }
+  #libraryList article strong { font-weight: 600; color: var(--ink); }
+  .draft-marker { display: none; }
+  .shell:has(#draftState:not(:empty)) .draft-marker {
+    display: block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #f28a20;
+  }
+  #libraryList .caution:empty { display: none; }
+  #libraryList .open-line:hover .line-title, #libraryList .active .line-title { color: var(--blue); text-decoration: underline; }
+  .caution { color: #984604; }
+  #libraryList :is(.remove, .duplicate) { min-height: 28px; padding: 3px 5px; font-size: 12px; background: transparent; border: 0; }
+  #libraryList .remove:hover { text-decoration: underline; }
+  #reset { margin: 12px 0 0; font-size: 13px; }
+  #transfers { padding: 14px; }
+  .controls { padding: 16px 20px 10px; }
+  .line-header, .line-name, .advanced { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .line-path, .node-field { display: flex; align-items: center; gap: 7px; }
+  .line-path, #pipeSystem { font-size: clamp(16px, 1.4vw, 18px); }
+  .line-path { margin-bottom: 7px; color: var(--muted); font-weight: 600; }
+  .line-path .icon { width: 18px; height: 18px; }
+  .line-path .separator { color: var(--muted); }
+  #currentProject { max-width: 40%; overflow-wrap: anywhere; }
+  .node-field { flex: 1; min-width: 0; gap: 4px; max-width: 520px; }
+  #pipeSystem { min-height: 32px; padding: 3px 8px; font-weight: 600; text-overflow: ellipsis; }
+  .line-header { margin-bottom: 12px; }
+  .line-name { flex: 1 1 285px; flex-wrap: nowrap; gap: 8px; }
+  #name { font-size: clamp(19px, 1.8vw, 28px); font-weight: 700; padding: 5px 10px; text-overflow: ellipsis; }
+  #name:not([aria-invalid=true]):is(:hover, :focus) { border-color: var(--blue); }
+  .print-label { display: none; }
+  .controls .report-tools { gap: 6px; }
+  .controls #printScope { max-width: 195px; }
+  .report-tools :is(button,select) { font-size: 13px; padding: 6px 9px; }
+  .storage-note { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 10px; }
+  .storage-note button { min-height: 38px; padding-block: 6px; }
+  .line-fields, .mode-fields { display: grid; gap: 14px; align-items: end; grid-template-columns: 1fr 1fr; }
+  .mode-fields { margin-top: 12px; grid-template-columns: 1fr 1.16fr 1.1fr 1fr; }
+  .mode-fields .pair { min-width: 0; gap: 8px; }
+  .mode-fields #temperatureField { flex: 1.24; }
+  .pressure label:last-child { flex: 0 0 95px; }
+  .controls label { font-size: 13px; color: var(--muted); }
+  .controls :is(select,input) { font-size: 15px; }
+  .advanced { justify-content: flex-end; align-items: start; margin-top: 9px; }
+  #calculate { background: transparent; border: 0; padding: 6px 0; min-height: 30px; color: var(--blue); font-size: 13px; }
+  #calculate:hover { text-decoration: underline; }
+  .selection { min-height: 210px; padding: 12px 5%; background: linear-gradient(110deg, #063574, #0757ad 72%, #074691); }
+  .selection::before { background-size: 20px 20px; mask-image: linear-gradient(90deg, #0003, black); }
+  #selected { margin: 2px 0 4px; font-size: clamp(38px, 4vw, 64px); }
+  .choice { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .speed-value { font-size: 15px; }
+  #velocity { color: white; font-size: 24px; padding-left: 6px; }
+  #selectionInfo { margin-top: 6px; }
+  #speedGauge { margin-top: 14px; max-width: 470px; }
+  #scheme { width: min(36%, 298px); }
+  .state { padding-block: 7px; align-items: center; }
+  .table-head, .filters { padding-bottom: 10px; }
+  .table-head { padding-top: 14px; }
+  .scroll th { font-size: 14px; white-space: nowrap; padding-inline: 10px; }
+  .scroll th:first-child { padding-left: 22px; }
+  .scroll th:last-child { padding-right: 22px; }
+  .scroll td:nth-child(4) { font-weight: 600; }
+  tr.chosen { background: #e2f0ff; box-shadow: inset 4px 0 #146ed6; }
+  @media (max-width: 1320px) {
+    .mode-fields { grid-template-columns: 1fr 1fr; }
+    .bar h1 { font-size: 15px; }
+    .bar { gap: 8px; flex-wrap: wrap; padding-block: 8px; }
+  }
+  @media (min-width: 641px) and (max-width: 1150px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); row-gap: 12px; }
+    .metrics div:nth-child(3) { border-left: none; }
+  }
+  @media (max-width: 900px) {
+    .shell { grid-template-columns: minmax(0,1fr); gap: 10px; }
+    .workspace { position: static; max-height: 60vh; }
+    .brand { width: auto; }
+    #reference { margin: 0; }
+    .bar h1 { display: none; }
+  }
+  @media (max-width: 640px) {
+    .bar button { padding: 6px 8px; font-size: 13px; flex: auto; }
+    .bar .brand { flex: 1 1 42%; font-size: 21px; }
+    .bar #theme { order: -1; flex: none; }
+    .bar .brand { order: -2; }
+    .controls { padding: 10px 12px; }
+    .line-path { flex-wrap: wrap; }
+    #currentProject { max-width: calc(100% - 32px); }
+    .line-path .separator { display: none; }
+    .node-field { flex-basis: 100%; max-width: none; }
+    .line-fields, .mode-fields { grid-template-columns: 1fr; gap: 10px; }
+    .mode-fields .pair label { font-size: 12px; }
+    .report-tools { width: 100%; }
+    .report-tools label { flex: 1 1 100%; }
+    .controls #printScope { max-width: 100%; width: 100%; }
+    #scheme { width: 190px; }
+    .choice { width: 100%; }
+    .metrics { grid-template-columns: 1fr; gap: 6px; }
+    .metrics div { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+    .metrics div + div { border: none; }
+    #selected { font-size: 35px; }
+    .speed-value { font-size: 13px; }
+  }
+}
+@media screen {
+  :root.dark {
+    color-scheme: dark;
+    --ink: #e7f0ff; --muted: #acc0d8; --blue: #82bfff; --line: #334860;
+    --surface: #152337; --soft: #213958;
+    color: var(--ink); background: #0c1625;
+  }
+  .dark :is(.top, dialog, input, select, button, .sto-view), .dark #referenceBody li, .dark #status:not(:empty) {
+    background: var(--surface); color: var(--ink); border-color: var(--line);
+  }
+  .dark :is(input, select) { background: #0e1b2c; border-color: #445a73; }
+  .dark input::placeholder { color: #97aec9; }
+  .dark :is(input,select)[aria-invalid=true] { border-color: #ff9986; }
+  .dark #libraryList .open-line { background: transparent; }
+  .dark .primary, .dark #referenceDialog [aria-pressed=true] { color: white; background: #155eb7; }
+  .dark :is(button:hover, details, .switch, .equations, th, .state, tbody tr:hover), .dark #projectNotice { background: #20344d; }
+  .dark .switch label:has(:checked), .dark tr.chosen, .dark .sto-view .match td:not([rowspan]), .dark .sto-view .match td[rowspan="1"] { color: #bbe0ff; background: #164674; }
+  .dark .selection { background: linear-gradient(110deg, #082958, #104387); }
+  .dark :is(#warnings, .sto-note, #comparison, #storageWarning, tr.chosen.outside) { background: #412e1a; color: #ffd499; border-color: #93632f; }
+  .dark :is(#error, .sto-note.blocked) { background: #46282b; color: #ffcbc5; border-color: #9c504a; }
+  .dark :is(.remove, .caution, .outside td:nth-child(4)) { color: #ffb79b; }
+  .dark :is(.scroll tr:not(.outside) td:nth-child(4), .sto-view .exact, #catalogGroups summary .size-match) { color: #81edd4; }
+  .dark .sto-view :is(th,td) { color: var(--ink); border-color: #536884; }
+  .dark .sto-view th { background: var(--soft); }
+  .dark #libraryList details { background: transparent; }
+}
+
+#scheduleDialog th[aria-sort] button {color:var(--blue)}
+#scheduleDialog tr:has(button:focus-visible) {background:var(--soft)}
+#scheduleDialog tbody tr:first-child td {border-top:1px solid var(--line)}
+#libraryList .node summary { padding-right:68px }
+#libraryList .manage-node { position:absolute; top:5px; right:32px; width:30px; min-height:28px; padding:0 }
+#projectNotice { position:fixed; bottom:16px; right:16px; z-index:20; max-width:min(400px,90vw); box-shadow:0 3px 20px #0002; pointer-events:none }
+#inputWarning { color:var(--ink); background:var(--soft); border-left:3px solid orange; padding:5px }
+#scheduleDialog, #copyDialog { background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:14px }
+#scheduleDialog { width:min(96%,1500px) }
+#scheduleDialog::backdrop, #copyDialog::backdrop { background:#102c4673 }
+#scheduleClose { margin-left:auto }
+#scheduleDialog th button { padding:3px; background:transparent; color:inherit; border:none }
+#scheduleDialog th[aria-sort=ascending] button::after { content:' ↑' }
+#scheduleDialog th[aria-sort=descending] button::after { content:' ↓' }
+#scheduleDialog td { color:var(--ink); padding:7px; white-space:normal; overflow-wrap:anywhere; min-width:70px }
+#scheduleDialog td:last-child { min-width:155px }
+#scheduleDialog td button { white-space:normal; overflow-wrap:anywhere }
+@media print {
+  #printReport .schedule-print :is(td,th) { width:auto; overflow-wrap:anywhere; white-space:normal; font-size:7pt; }
+  #printReport .schedule-print :is(td,th):last-child { width:20%; }
+  #printReport .schedule-print tr { break-inside:avoid; }
+}
+@media (max-width: 640px) {
+  #scheduleDialog table { display:table; }
+  #scheduleDialog thead { display:table-header-group; position:static; clip-path:none; width:auto; height:auto; }
+  #scheduleDialog tbody { display:table-row-group; }
+  #scheduleDialog tr { display:table-row; }
+  #scheduleDialog td { display:table-cell; }
+  #scheduleDialog td::before { content:none; }
+}
+
+#scheduleSearch { width:min(320px,100%); margin-right:auto }
+#scheduleDialog tbody td:nth-child(2) button { margin:0; border:none; background:transparent; color:var(--blue); text-align:left; justify-content:start }
+#scheduleDialog tbody td:nth-child(2) button:hover { text-decoration:underline }
+#scheduleDialog :is(th,td):nth-child(2), #scheduleDialog td:last-child { text-align:left }
+#scheduleDialog th { padding:4px 7px }
+#scheduleDialog th button { margin-left:auto }
+#scheduleDialog th:nth-child(-n+2) button { margin:0 }
+#scheduleDialog tbody tr.issue td:last-child { color:#a34605 }
+.dark #scheduleDialog tbody tr.issue td:last-child { color:#ffc28d }

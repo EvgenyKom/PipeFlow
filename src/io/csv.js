@@ -16,6 +16,7 @@ function csvCell(value) {
 export function reportCsv(report) {
   const rows = [
     ['PipeFlow — предварительный подбор по скорости'],
+    ['Сформировано', new Date().toLocaleString('ru')],
     ...[...report.identity, ...report.inputs, ...report.properties, ...report.selection, ...report.versions]
       .map(([label, value]) => [label, value]),
     ...report.warnings.map(message => ['Предупреждение', message]),
@@ -24,5 +25,9 @@ export function reportCsv(report) {
     ['Проверено типоразмеров', report.rows.length], [], columns,
     ...report.rows.map(row => row.cells),
   ];
+  return rowsCsv(rows);
+}
+
+export function rowsCsv(rows) {
   return '\uFEFF' + rows.map(row => row.map(csvCell).join(';')).join('\r\n') + '\r\n';
 }

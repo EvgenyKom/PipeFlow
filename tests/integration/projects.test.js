@@ -1,14 +1,17 @@
+import { changeNode } from '../../src/projects/nodes.js';
+import { scheduleRow } from '../../src/ui/schedule.js';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import {
-  activeProject, activeLine, newProject, workspace, deleteLine, openLine, saveLine, sameInput, dirtyDraft,
+  activeProject, activeLine, projectAtmosphere, projectTemplate, projectNodes, newProject, workspace, deleteLine, duplicateLine, openLine, saveLine, sameInput, dirtyDraft,
 } from '../../src/projects/workspace.js';
+import { prepareAtmosphere } from '../../src/ui/projectAtmosphere.js';
 import { differences } from '../../src/projects/comparison.js';
 import { decodeFile, decodeWorkspace, encode, exportDocument, maxBytes, prepareImport } from '../../src/io/files.js';
 import { localWorkspace, storageKey } from '../../src/storage/localWorkspace.js';
 import { prepareRequest } from '../../src/ui/form.js';
 import { localApiAdapter } from '../../src/adapters/localApiAdapter.js';
-import { compareSaved } from '../../src/ui/library.js';
+import { compareSaved, groupLines } from '../../src/ui/library.js';
 import { createReport } from '../../src/reports/report.js';
 import { reportCsv } from '../../src/io/csv.js';
 
@@ -22,6 +25,28 @@ function sample() {
 function calculate(draft) {
   return localApiAdapter.calculatePipeline(prepareRequest(draft.values, draft.manualPipeId).request);
 }
+
+test('копии линии независимы, используют сохранённые параметры и получают разные имена', async () => {
+  const state = sample();
+  const project = activeProject(state);
+  project.draft.values.pipeSystem = 'Узел';
+  project.draft.values.name = 'Подача';
+  saveLine(project, await calculate(project.draft));
+  const source = activeLine(project);
+  project.draft.values.flow = '999';
+  duplicateLine(project, source);
+  const copy = activeLine(project);
+  expect(copy.id).not.toBe(source.id);
+  expect(copy.calculation).toEqual({ ...source.calculation, values: { ...source.calculation.values, name: 'Подача (копия)' } });
+  expect(copy.summary).toEqual(source.summary);
+  expect(copy.summary.warnings).not.toBe(source.summary.warnings);
+  project.draft.values.name = 'Изменено';
+  expect(copy.calculation.values.name).toBe('Подача (копия)');
+  duplicateLine(project, source);
+  expect(project.draft.values.name).toBe('Подача (копия 2)');
+  expect(source.calculation.values.name).toBe('Подача');
+  expect(decodeWorkspace(encode(state))).toEqual(state);
+});
 
 test.each(['calculation-v1', 'calculation-v2', 'library-v2', 'project-v3', 'workspace-v3'])(
   'перенос оригинала %s и повторное чтение в формате PipeFlow', name => {
@@ -364,4 +389,120 @@ test('Переименование и перенос JSON сохраняют с�
   }
   doc.calculation.referenceSummary.velocityMS = -1;
   expect(() => encode(doc)).toThrow();
+});
+
+test('Дерево группирует линии по системе, сохраняя исходный порядок реестра', () => {
+  const line = (pipeSystem, name) => ({ calculation: { values: { pipeSystem, name } } });
+  const a = line('Сети', 'Подача');
+  const b = line(' Сети ', 'Обратная');
+  const c = line('', 'Подпитка');
+  const d = line('Котёл', 'Пар');
+  const records = [a, d, b, c];
+  expect(groupLines(records, '')).toEqual([['', [c]], ['Котёл', [d]], ['Сети', [b, a]]]);
+  expect(groupLines(records, 'сЕтИ')).toEqual([['Сети', [b, a]]]);
+  expect(groupLines(records, 'ОБР')).toEqual([['Сети', [b]]]);
+  expect(groupLines(records, 'не существует')).toEqual([]);
+  expect(records).toEqual([a, d, b, c]);
+});
+
+test('Узлы старого проекта и пустой узел сохраняются при обмене JSON', async () => {
+  const state = sample();
+  const project = activeProject(state);
+  project.draft.values.pipeSystem = 'Сетевая вода';
+  saveLine(project, await calculate(project.draft));
+  expect(projectNodes(project)).toEqual(['Сетевая вода']);
+  project.nodeNames = ['Острый пар', 'Сетевая вода'];
+  const transferred = decodeFile(encode(exportDocument(state, 'project'))).project;
+  expect(projectNodes(transferred)).toEqual(['Острый пар', 'Сетевая вода']);
+  expect(decodeWorkspace(encode(state))).toEqual(state);
+  const groups = query => groupLines(transferred.pipelines, query, transferred.nodeNames);
+  expect(groups('')).toEqual([['Острый пар', []], ['Сетевая вода', transferred.pipelines]]);
+  expect(groups('СЕТЕВАЯ')).toEqual([['Сетевая вода', transferred.pipelines]]);
+  expect(groups('острый')).toEqual([['Острый пар', []]]);
+  expect(groups('другой')).toEqual([]);
+});
+
+test('Некорректные списки узлов отклоняются при загрузке проекта', () => {
+  const state = sample();
+  for (const names of [null, 'Узел', [1], [''], ['  '], ['А', 'А'], ['а'.repeat(151)]]) {
+    activeProject(state).nodeNames = names;
+    expect(() => decodeWorkspace(JSON.stringify(state))).toThrow();
+  }
+});
+
+test('давление проекта меняет абсолютное давление, сохраняя избыточное, ручной выбор и правки', async () => {
+  const project = activeProject(sample());
+  const initial = structuredClone(project.draft);
+  saveLine(project, await calculate(project.draft));
+  project.draft.values.flow = '1000';
+  const original = structuredClone(project);
+  const setting = { value: '95,5', locked: false };
+  const { updated, count } = await prepareAtmosphere(project, setting, localApiAdapter);
+  expect(project).toEqual(original);
+  expect(count).toBe(1);
+  expect(updated.draft.values.flow).toBe('1000');
+  expect(updated.draft.values.atm).toBe('95,5');
+  expect(activeLine(updated).summary.pressureAbsPa).toBe(487766);
+  expect(activeLine(updated).calculation.values.pressure).toBe('4');
+  expect(activeLine(updated).calculation.manualPipeId).toBe('426x9');
+  const restored = activeProject(decodeWorkspace(encode(workspace(updated))));
+  expect(projectAtmosphere(restored)).toEqual(setting);
+  restored.activePipeId = null;
+  restored.draft = projectTemplate(restored, initial);
+  expect(restored.draft.values.atm).toBe('95,5');
+  expect(dirtyDraft(restored, initial, initial)).toBe(false);
+});
+
+test('недопустимое абсолютное давление на второй линии отменяет весь пересчёт', async () => {
+  const project = activeProject(sample());
+  saveLine(project, await calculate(project.draft));
+  project.activePipeId = null;
+  Object.assign(project.draft.values, { pressure: '-0,05', unit: 'mpa', name: 'Вакуум', temp: '40' });
+  saveLine(project, await calculate(project.draft));
+  const original = structuredClone(project);
+  await expect(prepareAtmosphere(project, { value: '40', locked: false }, localApiAdapter)).rejects.toThrow('Вакуум');
+  expect(project).toEqual(original);
+});
+
+test('старое давление берётся из черновика, архив остаётся без изменений', async () => {
+  const project = activeProject(sample());
+  project.draft.atmLocked = false;
+  project.draft.values.atm = '98';
+  project.pipelines = decodeFile(fixture('library-v2')).pipelines;
+  expect(projectAtmosphere(project)).toEqual({ value: '98', locked: false });
+  const result = await prepareAtmosphere(project, { value: '101,325', locked: true }, localApiAdapter);
+  expect(result.archives).toBeGreaterThan(0);
+  expect(result.updated.pipelines).toEqual(project.pipelines);
+});
+
+test.each(['0', '-1', 'Infinity', '1e308', 'сто'])('отклонение давления проекта %s в JSON', value => {
+  const state = sample();
+  activeProject(state).atmosphere = { value, locked: false };
+  expect(() => decodeWorkspace(JSON.stringify(state))).toThrow();
+});
+
+test.each(['rename', 'copy', 'move', 'delete'])('узел с линией и черновиком · %s', async action => {
+  const state = sample();
+  const project = activeProject(state);
+  project.nodeNames = ['A'];
+  project.draft.values.pipeSystem = 'A';
+  saveLine(project, await calculate(project.draft));
+  project.draft.values.flow = '900';
+  const original = activeLine(project);
+  const target = newProject('Проект 2', project.draft);
+  state.projects.push(target);
+  const next = changeNode(state, 'A', 'B', action, action === 'move' ? target.id : project.id);
+  const [first, second] = decodeWorkspace(encode(next)).projects;
+  expect(first.draft.values.flow).toBe('900');
+  expect(original.calculation.values.pipeSystem).toBe('A');
+  expect(first.pipelines.length).toBe(({ rename: 1, copy: 2, move: 0, delete: 0 })[action]);
+  expect(second.pipelines.length).toBe(action === 'move' ? 1 : 0);
+  if (action === 'rename') expect(first.draft.values.pipeSystem).toBe('B');
+  if (action === 'copy') expect(first.pipelines[1].id).not.toBe(original.id);
+  if (action !== 'delete') {
+    const row = scheduleRow((action === 'move' ? second : first).pipelines.at(-1));
+    expect(row[0]).toBe('B');
+    expect(row[3]).toBe(1300);
+    expect(row[6]).toBe('426 × 9');
+  }
 });

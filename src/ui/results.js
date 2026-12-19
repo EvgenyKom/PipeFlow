@@ -1,6 +1,6 @@
-import { cubicMetersPerSecondToPerHour, kgPerSecondToTonnesPerHour } from '../units/flow.js';
+import { cubicMetersPerSecondToPerHour } from '../units/flow.js';
 import { metersToMillimeters } from '../units/length.js';
-import { pressureFromPa } from '../units/pressure.js';
+import { displayPressures } from '../reports/pressures.js';
 import { kelvinToCelsius } from '../units/temperature.js';
 import { number, mm, pipeSize } from './format.js';
 import { phases, velocityStatus, warningMessages } from '../reports/labels.js';
@@ -12,7 +12,7 @@ export function clearResult() {
   byId('stoNotice').hidden = true;
   byId('result').hidden = true;
   for (const id of ['selected', 'selectionMode', 'acceptance', 'selectionInfo', 'pipeCaption',
-    'pipeOuter', 'pipeWall', 'velocity', 'q', 'density', 'pabs', 'stateInfo', 'lineInfo']) {
+    'pipeOuter', 'pipeWall', 'velocity', 'q', 'density', 'patm', 'pabs', 'patmUnit', 'pabsUnit', 'stateInfo']) {
     byId(id).textContent = '';
   }
 }
@@ -79,7 +79,10 @@ export function renderResult(result, values) {
   byId('velocity').textContent = selected ? number(selected.velocityMS, 3) : '—';
   byId('q').textContent = number(cubicMetersPerSecondToPerHour(result.volumeFlowM3S));
   byId('density').textContent = number(state.densityKgM3);
-  byId('pabs').textContent = number(pressureFromPa(state.pressureAbsPa, 'mpa'), 6);
+  const pressure = displayPressures(values, state.pressureAbsPa);
+  byId('patm').textContent = number(pressure.atmosphere, 6, 0);
+  byId('pabs').textContent = number(pressure.absolute, 6, 0);
+  byId('patmUnit').textContent = byId('pabsUnit').textContent = pressure.label;
   byId('stateInfo').textContent = [
     phases[state.phase], number(kelvinToCelsius(state.temperatureK)) + ' °C',
     state.mode === 'pt' && (state.saturationTemperatureK == null
@@ -87,10 +90,5 @@ export function renderResult(result, values) {
       : 'Температура насыщения ' + number(kelvinToCelsius(state.saturationTemperatureK)) + ' °C'),
     'IF97, область ' + state.region, 'ν = ' + number(state.specificVolumeM3Kg, 8) + ' м³/кг',
   ].filter(Boolean).join('   ·   ');
-  byId('lineInfo').textContent = [
-    values.pipeSystem.trim(), values.name.trim() || 'Трубопровод',
-    number(kgPerSecondToTonnesPerHour(result.massFlowKgS)) + ' т/ч',
-    'Pизб ' + values.pressure.trim() + ' ' + byId('unit').selectedOptions[0].textContent,
-  ].filter(Boolean).join(' · ');
   byId('result').hidden = false;
 }
