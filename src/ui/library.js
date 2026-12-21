@@ -18,7 +18,7 @@ function summaryLabel(summary) {
   return size(item.pipeId) + velocityLabel(item);
 }
 
-export function groupLines(pipelines, query, nodeNames = []) {
+export function groupLines(pipelines, query, nodeNames = [], manualOrder = false) {
   const term = query.toLocaleLowerCase('ru').trim();
   const groups = new Map();
   for (const name of nodeNames) {
@@ -31,6 +31,11 @@ export function groupLines(pipelines, query, nodeNames = []) {
     if (!groups.has(system)) groups.set(system, []);
     groups.get(system).push(line);
   }
+  if (manualOrder) {
+    const order = new Map(nodeNames.map((name, i) => [name, i]));
+    const rank = name => name ? order.get(name) ?? order.size : -1;
+    return [...groups].sort(([a], [b]) => rank(a) - rank(b));
+  }
   for (const lines of groups.values()) {
     lines.sort((a, b) => a.calculation.values.name.localeCompare(b.calculation.values.name, 'ru'));
   }
@@ -42,7 +47,7 @@ export function renderLibrary(project, open, remove, duplicate, addLine, removeN
   const list = byId('libraryList');
   const collapsed = new Set([...list.querySelectorAll('details[data-system]:not([open])')]
     .filter(group => group.dataset.project === project.id).map(group => group.dataset.system));
-  const groups = groupLines(project.pipelines, term, project.nodeNames);
+  const groups = groupLines(project.pipelines, term, project.nodeNames, project.manualOrder);
   list.replaceChildren();
   if (!groups.length) list.textContent = term ? 'Линии не найдены.' : 'Создайте технологический узел или добавьте линию.';
   for (const [system, lines] of groups) {
@@ -51,6 +56,8 @@ export function renderLibrary(project, open, remove, duplicate, addLine, removeN
     group.dataset.project = project.id;
     group.open = Boolean(term) || !collapsed.has(system);
     const heading = document.createElement('summary');
+    heading.dataset.kind = 'node';
+    heading.dataset.node = system;
     heading.textContent = system || 'Без узла';
     const add = document.createElement('button');
     add.className = 'add-line';
@@ -90,6 +97,9 @@ export function renderLibrary(project, open, remove, duplicate, addLine, removeN
 function lineEntry(project, line, open, remove, duplicate) {
   const values = displayGauge(line.calculation.values);
   const row = document.createElement('article');
+  row.dataset.kind = 'line';
+  row.dataset.line = line.id;
+  row.dataset.node = values.pipeSystem.trim();
   const current = line.id === project.activePipeId;
   row.classList.toggle('active', current);
   const button = document.createElement('button');

@@ -10,6 +10,7 @@ const legacy = createLegacy();
 const key = row => row ? row.d + 'x' + row.s : null;
 const counts = { calculations: 0, rows: 0, maxVelocityDifference: 0 };
 let refinedWarnings = 0;
+let superheatedWarnings = 0;
 
 function close(value, expected, label) {
   assert.ok(Math.abs(value - expected) <= Math.max(1e-12, Math.abs(expected) * 1e-10),
@@ -48,6 +49,11 @@ function compare(project) {
     warnings.push('SATURATED_STEAM_REQUIRED');
     refinedWarnings++;
   } else if (stateText.includes('фаза не совпадают')) warnings.push('PURPOSE_PHASE_MISMATCH');
+  // В 0.2 насыщенный пар при назначении для перегретого требует предупреждения.
+  if (request.purposeId === 'super' && request.state.mode === 'satSteam') {
+    warnings.push('SUPERHEATED_STEAM_REQUIRED');
+    superheatedWarnings++;
+  }
   if (stateText.includes('может вскипать')) warnings.push('SATURATED_LIQUID_FLASHING');
   if (stateText.includes('Самотёк')) warnings.push('GRAVITY_FLOW_NOT_CALCULATED');
   if (stateText.includes('не проходит проверку')) warnings.push('MANUAL_VELOCITY_OUT_OF_RANGE');
@@ -80,5 +86,6 @@ for (const { w } of legacy.run(example).rows) {
   compare({ ...example, inputs: { ...example.inputs, vmin: String(w), vmax: String(w) } });
 }
 assert.equal(refinedWarnings, 6);
+assert.equal(superheatedWarnings, 6);
 console.log('Совпали численные результаты с Legacy 2.7', counts);
 console.log('ENG-002 · уточнено предупреждений для воды:', refinedWarnings);

@@ -1,5 +1,6 @@
 import { changeNode } from '../../src/projects/nodes.js';
-import { scheduleRow } from '../../src/ui/schedule.js';
+import { execFileSync } from 'node:child_process';
+import { compareRows, scheduleRow } from '../../src/ui/schedule.js';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import {
@@ -500,9 +501,57 @@ test.each(['rename', 'copy', 'move', 'delete'])('узел с линией и ч�
   if (action === 'rename') expect(first.draft.values.pipeSystem).toBe('B');
   if (action === 'copy') expect(first.pipelines[1].id).not.toBe(original.id);
   if (action !== 'delete') {
-    const row = scheduleRow((action === 'move' ? second : first).pipelines.at(-1));
+    const { cells: row } = await scheduleRow((action === 'move' ? second : first).pipelines.at(-1), localApiAdapter);
     expect(row[0]).toBe('B');
     expect(row[3]).toBe(1300);
     expect(row[6]).toBe('426 × 9');
   }
 });
+
+test('отчёты загружаются в Node.js без Vite', () => {
+  execFileSync(process.execPath, ['--input-type=module', '-e', "import './src/reports/report.js'"]);
+});
+
+async function savedLine() {
+  const project = activeProject(sample());
+  saveLine(project, await calculate(project.draft));
+  return activeLine(project);
+}
+
+test('ведомость сортирует давление в Па и сохраняет единицы отображения', async () => {
+  const line = await savedLine();
+  const rows = await Promise.all([['1', 'mpa'], ['5', 'bar'], ['4', 'kgf'], ['800', 'kpa'], ['', 'bar']]
+    .map(([pressure, unit]) => {
+      const copy = structuredClone(line);
+      Object.assign(copy.calculation.values, { pressure, unit });
+      return scheduleRow(copy, localApiAdapter);
+    }));
+  rows.sort((a, b) => compareRows(a, b, 4, 1));
+  expect(rows.map(r => r.cells.slice(4, 6))).toEqual([
+    [4, 'кгс/см²'], [5, 'бар'], [0.8, 'МПа'], [1, 'МПа'], ['Ошибка', 'бар'],
+  ]);
+  rows.sort((a, b) => compareRows(a, b, 4, -1));
+  expect(rows.map(r => r.pressurePa)).toEqual([1000000, 800000, 500000, 392266, null]);
+});
+
+test('ведомость показывает пересчитанную скорость без перезаписи сводки', async () => {
+  const line = await savedLine();
+  const actual = line.summary.velocityMS;
+  line.summary.velocityMS = 123;
+  const before = structuredClone(line);
+  const { cells } = await scheduleRow(line, localApiAdapter);
+  expect(cells[7]).toBe(actual);
+  expect(cells[8]).toBe('Вручную');
+  expect(cells[9]).toContain('Расхождение с сохранённой сводкой — скорость');
+  expect(line).toEqual(before);
+});
+
+test.each([['', 'Ошибка пересчёта'], ['-1', 'Ошибка пересчёта'], ['2.2', 'Ограничения СТО']])(
+  'ведомость не подставляет старый выбор при давлении %s МПа', async (pressure, message) => {
+    const line = await savedLine();
+    Object.assign(line.calculation.values, { pressure, unit: 'mpa' });
+    line.summary.warnings.push('STO_OVERRIDE');
+    const { cells } = await scheduleRow(line, localApiAdapter);
+    expect(cells.slice(6, 9)).toEqual(['—', '—', '—']);
+    expect(cells[9]).toContain(message);
+  });

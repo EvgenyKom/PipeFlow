@@ -17,6 +17,17 @@
         </svg>PipeFlow
       </div>
       <h1>Подбор диаметра трубопровода</h1>
+      <div class="report-tools">
+        <button type="button" id="csv" disabled title="Все проверенные размеры независимо от фильтров">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>CSV · все размеры
+        </button>
+        <label><span class="print-label">Печать</span>
+          <select id="printScope" aria-label="Область печати">
+            <option value="current">Текущий расчёт</option>
+          </select>
+        </label>
+        <button type="button" id="print" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Печать / PDF</button>
+      </div>
       <button id="schedule"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M10 9v11"/></svg>Ведомость</button>
       <button id="files" aria-expanded="false" aria-controls="transfers"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l5 5v13H6zM14 3v6h6M9 13h8m-8 4h6"/></svg>Файлы ▾</button>
       <button id="reference" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Справка</button>
@@ -31,6 +42,7 @@
     <h2>Проекты и линии</h2>
     <div id="registry">
       <button id="newProject">＋ Новый проект</button>
+      <p class="tree-hint">Перетащите для перемещения · Ctrl для копии</p>
       <div id="projectTree"></div>
       <div id="branch">
         <p id="projectDescription"></p>
@@ -137,17 +149,6 @@
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14v8H5zM2 5h3v14H2zM19 5h3v14h-3z"/></svg>
           <input form="parameters" id="name" aria-label="Название линии" placeholder="Название линии" maxlength="150" value="Обратная сетевая вода">
         </label>
-        <div class="report-tools">
-          <button type="button" id="csv" disabled title="Все проверенные размеры независимо от фильтров">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>CSV · все размеры
-          </button>
-          <label><span class="print-label">Печать</span>
-            <select id="printScope" aria-label="Область печати">
-              <option value="current">Текущий расчёт</option>
-            </select>
-          </label>
-          <button type="button" id="print" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Печать / PDF</button>
-        </div>
       </div>
       <div class="storage-note">
         <p id="draftState" role="status"></p>

@@ -1,6 +1,6 @@
 import catalog from '../data/catalogs/sto-747-2014.json' with { type: 'json' };
 import velocities from '../data/velocities.json' with { type: 'json' };
-import { version } from '../../package.json' with { type: 'json' };
+import packageInfo from '../../package.json' with { type: 'json' };
 import limits from '../data/stoLimits.json' with { type: 'json' };
 import { parseNumber } from '../projects/fields.js';
 import { cubicMetersPerSecondToPerHour } from '../units/flow.js';
@@ -90,7 +90,7 @@ export function createReport(result, values, context = {}) {
     'Геометрия по СТО 79814898 747-2014. Сверка с первоисточником не завершена.',
   ];
   const versions = [
-    ['PipeFlow', version], ['Формат проекта', '1'], ['Правила СТО', limits.version],
+    ['PipeFlow', packageInfo.version], ['Формат проекта', '1'], ['Правила СТО', limits.version],
 
     ['Методика', result.methodVersion], ['Свойства', state.thermoVersion],
     ['Каталог', result.catalogVersion], ['API', result.apiVersion],

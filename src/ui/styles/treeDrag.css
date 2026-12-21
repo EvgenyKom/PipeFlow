@@ -1,0 +1,38 @@
+.tree-hint { color: var(--muted); font-size: 12px; margin: 8px 0; }
+#projectTree [data-kind] { user-select: none; }
+#projectTree :is(.project-node, summary[data-node], .open-line) { cursor: grab; }
+#projectTree summary[data-node=""] { cursor: pointer; }
+.tree-dragging, .tree-dragging * { cursor: grabbing !important; user-select: none; }
+#projectTree .drag-source { opacity: .46; }
+#projectTree [data-drop="before"] { box-shadow: 0 -3px var(--blue); }
+#projectTree [data-drop="after"] { box-shadow: 0 3px var(--blue); }
+#projectTree [data-drop="inside"] {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+  border-radius: 6px;
+  background: var(--soft);
+}
+.tree-badge {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: 0 3px 12px #0003;
+  font-size: 13px;
+  max-width: min(320px, 85vw);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.drop-preview {
+  margin: 4px 0 8px 10px;
+  padding-left: 10px;
+  border-left: 1px solid var(--blue);
+  font-size: 13px;
+}
+.drop-preview summary { font-weight: 600; padding: 6px; }
+.drop-preview [data-line] { margin-left: 12px; padding: 6px; }
+@media print { .tree-badge, .drop-preview { display: none; } }

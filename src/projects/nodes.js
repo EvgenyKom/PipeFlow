@@ -8,7 +8,10 @@ export function changeNode(state, source, name, action, targetId) {
   if (action === 'move' && dest === from) throw new Error('Выберите другой проект.');
   const copy = action === 'copy';
   if (!copy) {
-    from.nodeNames = (from.nodeNames ?? []).filter(n => n !== source);
+    const names = from.nodeNames ?? [];
+    from.nodeNames = action === 'rename' && from.manualOrder && !names.includes(name)
+      ? names.map(n => n === source ? name : n)
+      : names.filter(n => n !== source);
     if (!from.nodeNames.length) delete from.nodeNames;
     if (action !== 'rename') {
       from.pipelines = from.pipelines.filter(l => !lines.includes(l));

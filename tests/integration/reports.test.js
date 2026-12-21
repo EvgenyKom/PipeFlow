@@ -1,5 +1,5 @@
 import { savedReports } from '../../src/ui/projectPrint.js';
-import { expect, test } from 'vitest';
+import { expect, test, vi, onTestFinished } from 'vitest';
 import { localApiAdapter } from '../../src/adapters/localApiAdapter.js';
 import { reportCsv } from '../../src/io/csv.js';
 import { columns, createReport, printSelection } from '../../src/reports/report.js';
@@ -17,6 +17,9 @@ async function calculate(input, changes = {}, allowOutside = false) {
 
 test.each(cases.filter(row => !row.expected.error))('$id · весь сортамент и исходные данные в выдаче', async ({ input, id }) => {
   const { values, result } = await calculate(input, {}, id === 'LEGACY-014');
+  // Оба экспорта должны получить одинаковую дату даже при смене секунды.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  onTestFinished(() => vi.useRealTimers());
   const original = structuredClone(result);
   const report = createReport(result, values);
   const csv = reportCsv(report);

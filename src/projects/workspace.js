@@ -31,7 +31,7 @@ export function projectNodes(project) {
     const name = line.calculation.values.pipeSystem.trim();
     if (name) names.add(name);
   }
-  return [...names].sort((a, b) => a.localeCompare(b, 'ru'));
+  return project.manualOrder ? [...names] : [...names].sort((a, b) => a.localeCompare(b, 'ru'));
 }
 
 export function activeLine(project) {

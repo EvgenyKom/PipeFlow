@@ -1,3 +1,5 @@
+import { arrangeTree } from '../projects/tree.js';
+import { initTreeDrag } from './treeDrag.js';
 import { changeNode } from '../projects/nodes.js';
 import { initSchedule } from './schedule.js';
 import { displayGauge } from '../reports/pressures.js';
@@ -224,7 +226,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     activate();
     return true;
   }
-  initSchedule(project, selectLine);
+  initSchedule(project, selectLine, adapter);
   byId('backupNow').onclick = () => byId('exportLibrary').click();
 
   const actions = byId('projectActions');
@@ -239,6 +241,8 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       const current = item.id === state.activeProjectId;
       const button = document.createElement('button');
       button.className = 'project-node';
+      button.dataset.kind = 'project';
+      button.dataset.project = item.id;
       button.textContent = item.name;
       button.prepend(document.querySelector('.line-path > .icon').cloneNode(true));
       const count = document.createElement('span');
@@ -529,6 +533,27 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     state.activeProjectId = state.projects[0].id;
     activate();
   };
+
+  initTreeDrag(byId('projectTree'), () => state, (source, target, copy) => {
+    try {
+      const { next, questions } = arrangeTree(state, source, target, copy);
+      encode(next);
+      if (questions.length && !confirm(questions.join('\n'))) return;
+      const collapsed = byId('branch').hidden;
+      state = next;
+      form.elements.namedItem('pipeSystem').value = project().draft.values.pipeSystem;
+      refresh();
+      if (collapsed) {
+        byId('branch').hidden = true;
+        byId('projectTree').querySelector('[aria-current]').setAttribute('aria-expanded', 'false');
+      }
+      showDraft(result);
+      persist(true, false);
+      notice(copy ? 'Копия добавлена.' : 'Положение в дереве изменено.');
+    } catch (error) {
+      notice(error.message);
+    }
+  });
 
   const files = byId('files');
   files.onclick = () => {

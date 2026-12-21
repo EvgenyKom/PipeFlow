@@ -1,9 +1,10 @@
 @media screen {
   :root { --blue: #105fb8; --surface: white; --soft: #edf4fc; --ink: #122942; --muted: #536780; }
   .wrap { width: min(1640px, 97%); }
-  .bar { min-height: 70px; gap: 12px; }
-  .bar h1 { padding-left: 16px; }
-  #schedule { margin-left: auto; }
+  .bar { min-height: 70px; gap: 10px; flex-wrap: wrap; padding-block: 7px; }
+  .bar h1 { padding-left: 12px; font-size: 16px; flex: 1 1 0; min-width: 0; }
+  .bar .report-tools { margin-left: auto; gap: 6px; }
+  .bar button { white-space: nowrap; padding-inline: 10px; font-size: 13px; gap: 5px; }
   #savePipe::before { content: ""; width: 14px; height: 14px; border: 1.5px solid; border-radius: 2px; background: linear-gradient(white,white) center top / 8px 4px no-repeat, linear-gradient(white,white) center bottom / 9px 6px no-repeat; }
   .shell { display: grid; grid-template-columns: clamp(280px, 24vw, 380px) minmax(0, 1fr); gap: 20px; margin-block: 18px; align-items: start; }
   .shell main, .results { display: grid; min-width: 0; grid-template-columns: minmax(0,1fr); gap: 14px; }
@@ -83,12 +84,11 @@
   .node-field { flex: 1; min-width: 0; gap: 4px; max-width: 520px; }
   #pipeSystem { min-height: 32px; padding: 3px 8px; font-weight: 600; text-overflow: ellipsis; }
   .line-header { margin-bottom: 12px; }
-  .line-name { flex: 1 1 285px; flex-wrap: nowrap; gap: 8px; }
-  #name { font-size: clamp(19px, 1.8vw, 28px); font-weight: 700; padding: 5px 10px; text-overflow: ellipsis; }
+  .line-name { width: 100%; min-width: 0; flex-wrap: nowrap; gap: 8px; }
+  #name { font-size: clamp(18px, 1.5vw, 23px); font-weight: 700; padding: 5px 10px; text-overflow: ellipsis; }
   #name:not([aria-invalid=true]):is(:hover, :focus) { border-color: var(--blue); }
   .print-label { display: none; }
-  .controls .report-tools { gap: 6px; }
-  .controls #printScope { max-width: 195px; }
+  .bar #printScope { width: 185px; max-width: 100%; }
   .report-tools :is(button,select) { font-size: 13px; padding: 6px 9px; }
   .storage-note { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 10px; }
   .storage-note button { min-height: 38px; padding-block: 6px; }
@@ -119,10 +119,28 @@
   .scroll th:last-child { padding-right: 22px; }
   .scroll td:nth-child(4) { font-weight: 600; }
   tr.chosen { background: #e2f0ff; box-shadow: inset 4px 0 #146ed6; }
+  @media (max-width: 1550px) {
+    .bar { gap: 7px; }
+    .bar h1 { font-size: 15px; padding-left: 10px; }
+    .bar button { font-size: 13px; padding-inline: 8px; gap: 5px; }
+  }
+  @media (max-width: 1490px) {
+    .bar h1 { display: none; }
+  }
+  @media (min-width: 1171px) and (max-width: 1310px) {
+    .bar > button .icon { display: none; }
+    .bar .brand svg { width: 42px; height: 42px; }
+  }
+  @media (max-width: 1170px) {
+    .bar { justify-content: center; }
+    .bar .brand { margin-right: auto; }
+    .bar .report-tools { flex: 1 0 calc(100% - 190px); justify-content: end; }
+    .bar .report-tools label { margin-left: 0; }
+    .bar > button { flex: auto; }
+  }
   @media (max-width: 1320px) {
     .mode-fields { grid-template-columns: 1fr 1fr; }
-    .bar h1 { font-size: 15px; }
-    .bar { gap: 8px; flex-wrap: wrap; padding-block: 8px; }
+    .bar { gap: 8px; padding-block: 8px; }
   }
   @media (min-width: 641px) and (max-width: 1150px) {
     .metrics { grid-template-columns: repeat(2, 1fr); row-gap: 12px; }
@@ -133,13 +151,16 @@
     .workspace { position: static; max-height: 60vh; }
     .brand { width: auto; }
     #reference { margin: 0; }
-    .bar h1 { display: none; }
+  }
+  @media (max-width: 760px) {
+    .bar .report-tools { flex-basis: 100%; }
+    .bar .brand { order: -2; }
+    .bar #theme { order: -1; flex: none; }
+    .bar #printScope { width: 100%; }
   }
   @media (max-width: 640px) {
     .bar button { padding: 6px 8px; font-size: 13px; flex: auto; }
     .bar .brand { flex: 1 1 42%; font-size: 21px; }
-    .bar #theme { order: -1; flex: none; }
-    .bar .brand { order: -2; }
     .controls { padding: 10px 12px; }
     .line-path { flex-wrap: wrap; }
     #currentProject { max-width: calc(100% - 32px); }
@@ -147,9 +168,6 @@
     .node-field { flex-basis: 100%; max-width: none; }
     .line-fields, .mode-fields { grid-template-columns: 1fr; gap: 10px; }
     .mode-fields .pair label { font-size: 12px; }
-    .report-tools { width: 100%; }
-    .report-tools label { flex: 1 1 100%; }
-    .controls #printScope { max-width: 100%; width: 100%; }
     #scheme { width: 190px; }
     .choice { width: 100%; }
     .metrics { grid-template-columns: 1fr; gap: 6px; }

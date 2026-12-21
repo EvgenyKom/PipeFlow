@@ -107,7 +107,8 @@ function checkSummary(summary) {
 }
 
 function checkProject(project) {
-  shape(project, ['id', 'updatedAt', 'name', 'object', 'comment', 'activePipeId', 'draft', 'pipelines'], ['nodeNames', 'atmosphere']);
+  shape(project, ['id', 'updatedAt', 'name', 'object', 'comment', 'activePipeId', 'draft', 'pipelines'], ['nodeNames', 'atmosphere', 'manualOrder']);
+  if (Object.hasOwn(project, 'manualOrder')) requireValid(typeof project.manualOrder === 'boolean');
   if (Object.hasOwn(project, 'atmosphere')) {
     const { atmosphere } = project;
     shape(atmosphere, ['value', 'locked']);
