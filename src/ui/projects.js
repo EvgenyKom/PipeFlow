@@ -1,3 +1,4 @@
+import { isCkti } from '../data/ckti.js';
 import { arrangeTree } from '../projects/tree.js';
 import { initTreeDrag } from './treeDrag.js';
 import { changeNode } from '../projects/nodes.js';
@@ -23,9 +24,9 @@ function message(id, text) {
 }
 
 let noticeTimer;
-function notice(text) {
+function notice(text, persistent = false) {
   clearTimeout(noticeTimer);
-  if (text) noticeTimer = setTimeout(() => message('projectNotice', ''), 6500);
+  if (text && !persistent) noticeTimer = setTimeout(() => message('projectNotice', ''), 6500);
   message('projectNotice', text);
 }
 
@@ -101,7 +102,8 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     result = response;
     const line = activeLine(project());
     const isDirty = dirty();
-    comparison = compareSaved(project(), result);
+    const versions = [];
+    comparison = compareSaved(project(), result, versions);
     const copy = line && (line.summary.legacy || comparison.mismatch);
     const save = byId('savePipe');
     save.disabled = !result;
@@ -110,21 +112,40 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     byId('draftState').textContent = line && isDirty ? 'Есть несохранённые изменения' : '';
     byId('discard').hidden = !line || !isDirty;
     if (differs(project().draft, projectAtmosphere(project()))) {
-      comparison.messages.push('Атмосферное давление линии отличается от настройки проекта. В расчёте использовано значение линии.');
+      comparison.messages.push('Использовано атмосферное давление линии ' + project().draft.values.atm
+        + ' кПа. В проекте задано ' + projectAtmosphere(project()).value + ' кПа.');
     }
-    message('comparison', comparison.messages.join(' '));
+    const { messages } = comparison;
+    message('comparison', messages.filter(item => !versions.includes(item)).join(' '));
+    if (versions.length) {
+      const details = document.createElement('details');
+      const heading = document.createElement('summary');
+      heading.textContent = 'Сравнить версии расчёта';
+      details.append(heading);
+      versions.forEach((value, i) => {
+        const p = document.createElement('p');
+        p.textContent = (i ? 'Пересчёт · ' : 'Сохранено · ') + value;
+        details.append(p);
+      });
+      byId('comparison').append(details);
+    }
   }
 
-  function recalculate(choice = project().draft.manualPipeId) {
+  function recalculate(choice = project().draft.manualVariantId ?? project().draft.manualPipeId) {
     const draft = project().draft;
     const values = read();
+    byId('name').setCustomValidity('');
     // Открытие старой линии не должно создавать правку только из-за единицы на экране.
     if (draft.values.unit === 'kpa' && values.unit === 'mpa'
         && values.pressure === displayGauge(draft.values).pressure) {
       values.unit = 'kpa';
       values.pressure = draft.values.pressure;
     }
-    const next = { ...draft, values, manualPipeId: choice };
+    const high = isCkti(values.catalog);
+    if (draft.values.catalog !== values.catalog && (high || isCkti(draft.values.catalog))) choice = null;
+    const next = { ...draft, values, manualPipeId: high ? null : choice };
+    if (high && choice) next.manualVariantId = choice;
+    else delete next.manualVariantId;
     if (!sameInput(draft, next)) {
       if (!sameCalculation(draft, next)) delete next.referenceSummary;
       project().draft = next;
@@ -132,7 +153,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       persist();
     }
     showDraft(null);
-    return calculate(next.values, next.manualPipeId, byId('stoOverride').checked);
+    return calculate(next.values, choice, byId('stoOverride').checked);
   }
 
   function complete(response) {
@@ -193,7 +214,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
         encode(next);
         state = next;
       } catch (error) {
-        notice(error.message);
+        notice(error.message, true);
         return;
       }
       activate();
@@ -226,7 +247,10 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     activate();
     return true;
   }
-  initSchedule(project, selectLine, adapter);
+  initSchedule(project, selectLine, adapter, unit => {
+    project().schedulePressureUnit = unit;
+    persist(true);
+  });
   byId('backupNow').onclick = () => byId('exportLibrary').click();
 
   const actions = byId('projectActions');
@@ -282,6 +306,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     for (const [id, value] of Object.entries(displayGauge(draft.values))) form.elements.namedItem(id).value = value;
     project().atmosphere ??= projectAtmosphere(project());
     byId('diameterFilter').value = '';
+    byId('steelFilter').value = '';
     byId('onlyPass').checked = true;
     byId('librarySearch').value = '';
     notice('');
@@ -392,7 +417,8 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
   byId('savePipe').onclick = () => {
     if (!result) return;
     if (!project().draft.values.name.trim()) {
-      notice('Введите название линии.');
+      byId('name').setCustomValidity('Введите название линии.');
+      byId('name').reportValidity();
       byId('name').focus();
       return;
     }
@@ -426,7 +452,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       else showDraft(result);
       notice(copy ? 'Пересчёт добавлен отдельной линией. Исходная запись сохранена.' : 'Линия записана в реестр проекта.');
     } catch (error) {
-      notice(error.message);
+      notice(error.message, true);
     }
   };
 
@@ -551,7 +577,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       persist(true, false);
       notice(copy ? 'Копия добавлена.' : 'Положение в дереве изменено.');
     } catch (error) {
-      notice(error.message);
+      notice(error.message, true);
     }
   });
 

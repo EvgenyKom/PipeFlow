@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { topics } from '../../src/ui/guide/topics.js';
+import { searchTopics, topics } from '../../src/ui/guide/topics.js';
 
 test('у каждого пояснения есть выделение внутри видимого фрагмента инструкции', () => {
-  expect(topics).toHaveLength(6);
+  expect(topics).toHaveLength(12);
   for (const { crop, notes } of topics) {
     const [x, y, width, height] = crop;
     expect(notes.length).toBeGreaterThan(0);
@@ -18,4 +18,12 @@ test('у каждого пояснения есть выделение внут�
       }
     }
   }
+});
+
+test('поиск по пояснениям и раскрываемым сообщениям не зависит от регистра, порядка слов и ё', () => {
+  expect(searchTopics('  ')).toEqual(topics);
+  expect(searchTopics('ПЕРЕГРЕВ 209,74')).toEqual([topics[5]]);
+  expect(searchTopics('самотек заполнение')).toEqual([topics[7]]);
+  expect(searchTopics('Б.5')).toContain(topics[4]);
+  expect(searchTopics('абракадабра')).toEqual([]);
 });

@@ -1,7 +1,9 @@
+import { variantSummary } from '../reports/ckti.js';
 import { displayGauge } from '../reports/pressures.js';
 import { differences, priorValues } from '../projects/comparison.js';
 import { activeLine, sameCalculation, snapshot } from '../projects/workspace.js';
 import { number } from './format.js';
+import { needsReview, noticeLevel } from '../reports/noticeLevels.js';
 import { describe } from './diagnostics.js';
 import { pressureUnits as units } from '../reports/labels.js';
 
@@ -15,7 +17,7 @@ function velocityLabel(item) {
 
 function summaryLabel(summary) {
   const item = priorValues(summary);
-  return size(item.pipeId) + velocityLabel(item);
+  return size(item.pipeId) + variantSummary(item) + velocityLabel(item);
 }
 
 export function groupLines(pipelines, query, nodeNames = [], manualOrder = false) {
@@ -125,7 +127,9 @@ function lineEntry(project, line, open, remove, duplicate) {
   ].join(' · ');
   const warnings = document.createElement('span');
   warnings.className = 'caution';
-  warnings.textContent = saved.warnings.map(code => describe({ code })).join(' ');
+  const important = saved.warnings.filter(code => needsReview(noticeLevel(code)));
+  warnings.title = important.map(code => describe({ code })).join(' ');
+  warnings.textContent = important.length ? 'Проверить · ' + important.length : '';
   const copy = document.createElement('button');
   copy.className = 'duplicate';
   copy.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/></svg>';
@@ -142,7 +146,7 @@ function lineEntry(project, line, open, remove, duplicate) {
   if (line.summary.legacy) title.append('Архив · ');
   const dimension = document.createElement(saved.pipeId ? 'strong' : 'span');
   dimension.textContent = size(saved.pipeId);
-  title.append(dimension, velocityLabel(saved));
+  title.append(dimension, variantSummary(saved), velocityLabel(saved));
   button.append(name, title, info, warnings);
   row.append(button, copy, del);
   return row;
@@ -154,7 +158,7 @@ function versionLabel(summary) {
     + ', правила СТО ' + (summary.stoVersion ?? 'не указаны') + ', каталог ' + summary.catalogVersion + ', API ' + summary.apiVersion + '.';
 }
 
-export function compareSaved(project, result) {
+export function compareSaved(project, result, versions = []) {
   const saved = activeLine(project);
   const line = saved ?? (project.draft.referenceSummary && {
     calculation: project.draft, summary: project.draft.referenceSummary,
@@ -163,6 +167,11 @@ export function compareSaved(project, result) {
   const missing = Boolean(manualPipeId && result?.selectionMode === 'automatic');
   const edited = line && !sameCalculation(line.calculation, project.draft);
   const messages = [];
+  function addVersion(summary) {
+    const text = versionLabel(summary);
+    messages.push(text);
+    versions.push(text);
+  }
   if (original && !edited) {
     messages.push('Исходный расчёт v' + original.version + ' · набор ' + original.inputs.catalog
       + ' · ручной выбор ' + size(original.manualChoice) + '.');
@@ -183,14 +192,14 @@ export function compareSaved(project, result) {
       messages.push('Подтверждение выхода за ограничения СТО сброшено.');
     }
     messages.push((saved ? 'Сводка реестра · ' : 'Из файла · ') + summaryLabel(line.summary) + '.');
-    if (versionsChanged || line.summary.legacy) messages.push(versionLabel(line.summary));
+    if (versionsChanged || line.summary.legacy) addVersion(line.summary);
     messages.push('Различаются следующие параметры — ' + changed.join(', ') + '.');
   }
   if (missing) messages.push('Прежний размер ' + size(manualPipeId) + ' отсутствует. Замена требует подтверждения.');
   if (messages.length && result) {
     const current = snapshot(result);
     messages.push('Текущий пересчёт · ' + summaryLabel(current) + '.');
-    if (versionsChanged) messages.push(versionLabel(current));
+    if (versionsChanged) addVersion(current);
   }
   return { missing, mismatch, messages };
 }

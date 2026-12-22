@@ -25,6 +25,8 @@ export function differences(line, result) {
   const old = priorValues(line.summary);
   const next = snapshot(result);
   const changes = [];
+  if (old.ckti?.regimeId !== next.ckti?.regimeId) changes.push('режим ЦКТИ');
+  if (old.ckti?.variantId !== next.ckti?.variantId || old.ckti?.steel !== next.ckti?.steel) changes.push('исполнение');
   if (old.pipeId !== next.pipeId) changes.push('размер');
   if (!close(old.velocityMS, next.velocityMS)) changes.push('скорость');
   if (old.velocityAccepted !== next.velocityAccepted) changes.push('соответствие скорости');

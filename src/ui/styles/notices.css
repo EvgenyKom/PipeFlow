@@ -1,0 +1,27 @@
+@media screen {
+  #rangeNote { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; color: var(--muted); font-size: 13px; }
+  #restoreRange { min-height: 30px; background: transparent; padding: 2px 0; border: 0; font-size: 13px; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+  #nearestSizes { font-size: 14px; margin-top: 10px; line-height: 1.65; }
+  .selection:has(#selected.empty) #scheme { display: none; }
+  .selection:has(#selected.empty) { min-height: 0; }
+  #selected.empty { text-wrap: balance; }
+  #acceptance.outside { border-radius: 9px; }
+  @media (max-width: 640px) {
+    #rangeNote { margin-right: auto; }
+    #selected.empty { font-size: 21px; }
+  }
+  .mode-fields:has(.field-error, #inputWarning:not([hidden])),
+  .mode-fields .pair:has(.field-error, #inputWarning:not([hidden])) { align-items: start; }
+  .field-error { font-size: 12px; color: #a32019; font-weight: 500; overflow-wrap: anywhere; }
+  .dark .field-error { color: #ffb5a9; }
+  #warnings.blocked, #cktiChoices.blocked { background: #fff3ef; border-color: #e9ab96; color: #8a3019; }
+  .dark #warnings.blocked, .dark #cktiChoices.blocked { background: #46282b; border-color: #9c504a; color: #ffcbc5; }
+  #advice, .size-count { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; }
+  #advice { padding: 0 6px; color: var(--ink); }
+  #advice button, #excludedCount { background: transparent; padding: 2px 0; min-height: 24px;
+    color: var(--blue); border: none; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+  #partialLimits #stoNotice { padding: 0 20px 12px; border: 0; background: transparent; color: var(--ink); }
+  #scheduleDialog tr[data-level="blocked"] td:last-child { color: #a32019; }
+  .dark #scheduleDialog tr[data-level="blocked"] td:last-child { color: #ffb5a9; }
+  #scheduleDialog tr[data-level="info"] td:last-child { color: var(--blue); }
+}

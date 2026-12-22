@@ -1,7 +1,8 @@
+import { cktiAuto, isCkti, regimeById, validVariant, variantById } from '../data/ckti.js';
 import catalog from '../data/catalogs/sto-747-2014.json' with { type: 'json' };
 import velocities from '../data/velocities.json' with { type: 'json' };
 import { checkObject } from '../validation/fields.js';
-import { maxLines, maxProjects } from '../projects/workspace.js';
+import { maxLines, maxProjects, scheduleUnits } from '../projects/workspace.js';
 import { maxFieldLength, valueFields, parseNumber } from '../projects/fields.js';
 const catalogIds = new Set([catalog.id, ...catalog.tables.map(item => item.id)]);
 const purposes = new Set(velocities.purposes.map(item => item.id));
@@ -37,7 +38,7 @@ export function collection(items, limit) {
 
 // Черновик допускает незавершённый числовой ввод. Расчёт проверяет API при открытии.
 export function checkCalculation(item) {
-  shape(item, ['values', 'manualPipeId', 'atmLocked'], ['original', 'referenceSummary']);
+  shape(item, ['values', 'manualPipeId', 'atmLocked'], ['original', 'referenceSummary', 'manualVariantId']);
   if (Object.hasOwn(item, 'referenceSummary')) {
     checkSummary(item.referenceSummary);
     requireValid(!item.referenceSummary.legacy);
@@ -50,12 +51,17 @@ export function checkCalculation(item) {
       'Поля расчёта должны быть строками до ' + maxFieldLength + ' символов.');
     text(v[key], maxFieldLength);
   }
-  requireValid(catalogIds.has(v.catalog) && purposes.has(v.purpose)
+  requireValid((catalogIds.has(v.catalog) || isCkti(v.catalog)) && purposes.has(v.purpose)
     && ['pt', 'satSteam', 'satLiquid'].includes(v.mode)
     && ['kgf', 'mpa', 'kpa', 'bar'].includes(v.unit), 'Неизвестны режим, назначение, единица или сортамент.');
   requireValid(typeof item.atmLocked === 'boolean' && (!item.atmLocked || parseNumber(v.atm) === 101.325),
     'Заблокированное атмосферное давление должно быть 101,325 кПа.');
   pipeKey(item.manualPipeId);
+  if (isCkti(v.catalog)) requireValid(item.manualPipeId === null, 'Для ЦКТИ требуется точное исполнение.');
+  if (Object.hasOwn(item, 'manualVariantId')) {
+    requireValid(validVariant(v.catalog, item.manualVariantId), 'Неизвестное исполнение ЦКТИ.');
+  }
+  if (item.referenceSummary) checkRegime(item, item.referenceSummary);
 }
 
 export function checkOriginal(item) {
@@ -76,6 +82,15 @@ function validSize(pair) {
     && pair[0] <= 100000 && pair[0] > 2 * pair[1] && pair[1] > 0;
 }
 
+function checkRegime(calculation, summary) {
+  const catalog = calculation.values.catalog;
+  requireValid(isCkti(catalog) === Boolean(summary.ckti), 'Сортамент и сводка не согласованы.');
+  if (!summary.ckti) return;
+  const { regimeId, variantId } = summary.ckti;
+  requireValid(catalog === cktiAuto || catalog === regimeId, 'Другой режим ЦКТИ в сводке.');
+  if (calculation.manualVariantId) requireValid(variantId === calculation.manualVariantId);
+}
+
 function checkSummary(summary) {
   if (summary?.legacy) {
     shape(summary, ['legacy']);
@@ -92,7 +107,18 @@ function checkSummary(summary) {
   }
   const versions = ['methodVersion', 'thermoVersion', 'catalogVersion', 'apiVersion'];
   shape(summary, ['temperatureC', 'pressureAbsPa', 'flowTH', 'phase', 'pipeId', 'velocityMS',
-    'velocityAccepted', 'warnings', ...versions], ['stoVersion']);
+    'velocityAccepted', 'warnings', ...versions], ['stoVersion', 'ckti']);
+  if (Object.hasOwn(summary, 'ckti')) {
+    shape(summary.ckti, ['regimeId', 'variantId', 'steel']);
+    const { regimeId, variantId, steel } = summary.ckti;
+    requireValid(regimeById(regimeId) && summary.stoVersion, 'Неизвестный режим или версия ЦКТИ.');
+    if (summary.pipeId === null) requireValid(variantId === null && steel === null);
+    else {
+      const row = variantById(variantId);
+      requireValid(row && row.regimeId === regimeId && row.pipeId === summary.pipeId && row.steel === steel,
+        'Сводка не соответствует исполнению ЦКТИ.');
+    }
+  }
   if (Object.hasOwn(summary, 'stoVersion')) text(summary.stoVersion, 80, true);
   for (const key of versions) text(summary[key], 80, true);
   text(summary.phase, 200, true);
@@ -107,7 +133,10 @@ function checkSummary(summary) {
 }
 
 function checkProject(project) {
-  shape(project, ['id', 'updatedAt', 'name', 'object', 'comment', 'activePipeId', 'draft', 'pipelines'], ['nodeNames', 'atmosphere', 'manualOrder']);
+  shape(project, ['id', 'updatedAt', 'name', 'object', 'comment', 'activePipeId', 'draft', 'pipelines'], ['nodeNames', 'atmosphere', 'manualOrder', 'schedulePressureUnit']);
+  if (Object.hasOwn(project, 'schedulePressureUnit')) {
+    requireValid(scheduleUnits.includes(project.schedulePressureUnit), 'Неизвестная единица давления в ведомости.');
+  }
   if (Object.hasOwn(project, 'manualOrder')) requireValid(typeof project.manualOrder === 'boolean');
   if (Object.hasOwn(project, 'atmosphere')) {
     const { atmosphere } = project;
@@ -143,6 +172,7 @@ function checkLines(lines) {
     identified(line);
     checkCalculation(line.calculation);
     checkSummary(line.summary);
+    checkRegime(line.calculation, line.summary);
     if (line.summary.legacy) requireValid(line.calculation.original, 'Утерян исходный расчёт «Контура».');
   }
 }

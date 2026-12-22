@@ -1,3 +1,4 @@
+import { isCkti, validVariant } from '../data/ckti.js';
 import catalog from '../data/catalogs/sto-747-2014.json' with { type: 'json' };
 import velocities from '../data/velocities.json' with { type: 'json' };
 import { diagnostic, errorCodes } from './errorCodes.js';
@@ -24,7 +25,7 @@ export function validateInput(request) {
   if (isRecord(request) && Object.hasOwn(request, 'schemaVersion') && request.schemaVersion !== schemaVersion) {
     return [diagnostic(errorCodes.unsupportedVersion, 'schemaVersion', { supported: schemaVersion })];
   }
-  const errors = checkObject(request, '', required, ['manualPipeId', 'stoCheck']);
+  const errors = checkObject(request, '', required, ['manualPipeId', 'stoCheck', 'manualVariantId']);
   if (errors.length) return errors;
 
   errors.push(...validateState(request.state));
@@ -44,7 +45,17 @@ export function validateInput(request) {
   errors.push(...checkNumber(request.massFlowKgS, 'massFlowKgS', true));
   errors.push(...validateVelocityRange(request.velocityRange));
   if (!purposeIds.has(request.purposeId)) errors.push(diagnostic(errorCodes.unknownPurpose, 'purposeId'));
-  if (!catalogIds.has(request.catalogId)) errors.push(diagnostic(errorCodes.unknownCatalog, 'catalogId'));
+  if (isCkti(request.catalogId)) {
+    if (!Object.hasOwn(request, 'stoCheck')) errors.push(diagnostic(errorCodes.required, 'stoCheck'));
+    if (request.stoCheck?.allowOutside === true) errors.push(diagnostic('CKTI_OVERRIDE', 'stoCheck.allowOutside'));
+    if (request.manualPipeId != null || (request.manualVariantId !== null && Object.hasOwn(request, 'manualVariantId')
+      && !validVariant(request.catalogId, request.manualVariantId))) {
+      errors.push(diagnostic('CKTI_BAD_VARIANT', 'manualVariantId'));
+    }
+  } else {
+    if (!catalogIds.has(request.catalogId)) errors.push(diagnostic(errorCodes.unknownCatalog, 'catalogId'));
+    if (Object.hasOwn(request, 'manualVariantId')) errors.push(diagnostic('CKTI_BAD_VARIANT', 'manualVariantId'));
+  }
   const { manualPipeId } = request;
   if (Object.hasOwn(request, 'manualPipeId') && manualPipeId !== null
     && (typeof manualPipeId !== 'string' || !manualPipeId.trim())) {

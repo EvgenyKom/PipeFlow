@@ -20,10 +20,14 @@ export async function savedReports(project, scope, adapter, allowOutside = false
   for (const line of lines) {
     const { values, manualPipeId } = line.calculation;
     const prefix = 'Линия «' + values.name + '». ';
-    const { request, errors } = prepareRequest(values, manualPipeId);
+    const { request, errors } = prepareRequest(values, line.calculation.manualVariantId ?? manualPipeId);
     let result = errors ? null : await adapter.calculatePipeline(request);
     if (!result?.ok) throw new Error(prefix + 'Проверьте исходные данные перед печатью.');
     const saved = priorValues(line.summary);
+    if (result.ckti && (result.sto.blocked || saved.ckti?.regimeId !== result.ckti.regimeId
+        || saved.ckti?.variantId !== (result.selected?.variantId ?? null) || saved.ckti?.steel !== (result.selected?.steel ?? null))) {
+      throw new Error(prefix + 'Проверьте режим и исполнение ЦКТИ перед печатью.');
+    }
     // Предыдущая отметка в сводке не является разрешением на новую печать.
     if (result.sto.blocked || result.sto.excludedIds.includes(saved.pipeId)
         || (result.sto.excludedIds.length && saved.warnings.includes('STO_OVERRIDE'))) {

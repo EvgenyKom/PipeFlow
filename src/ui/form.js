@@ -1,3 +1,5 @@
+import { cktiAuto, cktiRegimes, isCkti } from '../data/ckti.js';
+import { regimeLabel } from '../reports/ckti.js';
 import catalog from '../data/catalogs/sto-747-2014.json' with { type: 'json' };
 import velocities from '../data/velocities.json' with { type: 'json' };
 import { pressureFromPa, pressureToPa, gaugeToAbsolutePa } from '../units/pressure.js';
@@ -6,7 +8,7 @@ import { tonnesPerHourToKgPerSecond } from '../units/flow.js';
 import { maxFieldLength, oversizedFields, parseNumber, valueFields } from '../projects/fields.js';
 export { parseNumber };
 
-export function prepareRequest(values, manualPipeId = null, allowOutside = false) {
+export function prepareRequest(values, choice = null, allowOutside = false) {
   const numbers = {};
   const errors = oversizedFields(values).map(field => ({ field, code: 'FIELD_TOO_LONG' }));
   if (errors.length) return { errors };
@@ -37,7 +39,8 @@ export function prepareRequest(values, manualPipeId = null, allowOutside = false
       schemaVersion: 1, state, stoCheck: { pressureGaugePa, allowOutside },
       massFlowKgS: tonnesPerHourToKgPerSecond(numbers.flow),
       velocityRange: { minMS: numbers.vmin, maxMS: numbers.vmax },
-      catalogId: values.catalog, purposeId: values.purpose, manualPipeId,
+      catalogId: values.catalog, purposeId: values.purpose,
+      ...(isCkti(values.catalog) ? { manualVariantId: choice } : { manualPipeId: choice }),
     },
   };
 }
@@ -56,6 +59,7 @@ export function validDecimalEdit(id, text) {
   return id === 'pressure' ? /^-?\d*(?:[.,]\d*)?$/.test(text) : /^\d*(?:[.,]\d*)?$/.test(text);
 }
 
+let rejectionTimer;
 export function restrictDecimalInput(field) {
   let previous = { value: field.value };
   function rejected() {
@@ -63,6 +67,8 @@ export function restrictDecimalInput(field) {
     field.after(warning);
     warning.textContent = 'Ввод отклонён. Осталось ' + (field.value || 'пустое поле') + '.';
     warning.hidden = false;
+    clearTimeout(rejectionTimer);
+    rejectionTimer = setTimeout(() => { warning.hidden = true; }, 3000);
   }
   field.addEventListener('blur', () => { document.getElementById('inputWarning').hidden = true; });
   field.addEventListener('paste', event => {
@@ -103,6 +109,12 @@ export function restrictDecimalInput(field) {
   return () => { previous = { value: field.value }; };
 }
 
+const decimal = value => String(value).replace('.', ',');
+
+export function rangeDiffers(purpose, min, max) {
+  return purpose.kind !== 'userDefined' && (parseNumber(min) !== purpose.minMS || parseNumber(max) !== purpose.maxMS);
+}
+
 export function initForm(form) {
   const fields = form.elements;
   const rememberInputs = ['temp', 'flow', 'pressure', 'vmin', 'vmax']
@@ -113,11 +125,55 @@ export function initForm(form) {
   }
   options(fields.purpose, velocities.purposes);
   options(fields.catalog, [catalog, ...catalog.tables]);
+  fields.catalog.append(new Option('Автоматический подбор', cktiAuto));
+  for (const point of cktiRegimes) fields.catalog.append(new Option(regimeLabel(point.id), point.id));
 
   // При последовательных переключениях всегда переводим исходную запись.
   // Вызов sync() при загрузке линии принимает её значение и единицу как новую пару.
   let source;
+  let previousPurpose;
+  let previousRange;
+  const note = form.querySelector('#rangeNote');
+  const restore = form.querySelector('#restoreRange');
+  function setRange(min, max) {
+    fields.vmin.value = min;
+    fields.vmax.value = max;
+  }
+  function syncRange(changedField) {
+    const purpose = velocities.purposes.find(item => item.id === fields.purpose.value);
+    const min = fields.vmin.value;
+    const max = fields.vmax.value;
+    if (!changedField || ['vmin', 'vmax', 'purpose'].includes(changedField)) previousRange = null;
+    if (changedField === 'purpose' && purpose.kind !== 'userDefined') {
+      // Новое назначение задаёт свои скорости. Предыдущую ручную пару можно вернуть.
+      if (previousPurpose && (previousPurpose.kind === 'userDefined' || rangeDiffers(previousPurpose, min, max))
+          && rangeDiffers(purpose, min, max) && parseNumber(min) > 0 && parseNumber(min) <= parseNumber(max)) {
+        previousRange = [min, max];
+      }
+      setRange(decimal(purpose.minMS), decimal(purpose.maxMS));
+    }
+    previousPurpose = purpose;
+    const manual = rangeDiffers(purpose, fields.vmin.value, fields.vmax.value);
+    note.hidden = !previousRange && !manual;
+    if (note.hidden) return;
+    const pair = previousRange ?? [decimal(purpose.minMS), decimal(purpose.maxMS)];
+    form.querySelector('#rangeStatus').textContent = previousRange ? 'Скорости по назначению' : 'Скорости заданы вручную';
+    restore.textContent = (previousRange ? 'Вернуть прежние ' : 'Вернуть ') + pair.join('–') + ' м/с';
+    restore.onclick = () => {
+      setRange(...pair);
+      fields.vmin.dispatchEvent(new Event('input', { bubbles: true }));
+      fields.vmin.focus();
+    };
+  }
   function sync(changedField) {
+    if (changedField === 'standard') fields.catalog.value = fields.standard.value === 'ckti' ? cktiAuto : catalog.id;
+    if (!changedField || ['standard', 'catalog'].includes(changedField)) {
+      const high = isCkti(fields.catalog.value);
+      fields.standard.value = high ? 'ckti' : '747';
+      for (const option of fields.catalog.options) {
+        option.hidden = option.disabled = isCkti(option.value) !== high;
+      }
+    }
     if (changedField === 'unit' && source) {
       try {
         fields.pressure.value = convertPressureInput(source.text, source.unit, fields.unit.value);
@@ -129,11 +185,7 @@ export function initForm(form) {
     } else if (!changedField || changedField === 'pressure') {
       source = { text: fields.pressure.value, unit: fields.unit.value };
     }
-    if (changedField === 'purpose') {
-      const purpose = velocities.purposes.find(item => item.id === fields.purpose.value);
-      fields.vmin.value = String(purpose.minMS).replace('.', ',');
-      fields.vmax.value = String(purpose.maxMS).replace('.', ',');
-    }
+    syncRange(changedField);
     const saturated = fields.mode.value !== 'pt';
     // Скрытое поле также входит в JSON. Оставляем его доступным для исправления.
     fields.temp.disabled = saturated && fields.temp.value.length <= maxFieldLength;

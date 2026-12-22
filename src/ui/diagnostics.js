@@ -48,16 +48,58 @@ export function describe({ code, field, details }) {
   return messages[code] ?? 'Не удалось обработать расчёт. Код диагностики — ' + code + '.';
 }
 
+const fieldCodes = new Set(['INVALID_NUMBER', 'NON_POSITIVE_VALUE', 'INVALID_VELOCITY_RANGE',
+  'FIELD_TOO_LONG', 'INVALID_PRESSURE', 'PRESSURE_OUT_OF_RANGE', 'TEMPERATURE_OUT_OF_RANGE',
+  'SATURATION_PRESSURE_OUT_OF_RANGE']);
+let pendingError;
+
+export function clearFieldErrors(form) {
+  pendingError?.abort();
+  for (const input of form.elements) {
+    if (!input.hasAttribute('aria-invalid')) continue;
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-errormessage');
+  }
+  form.querySelectorAll('.field-error').forEach(node => node.remove());
+}
+
+function showError(input, message) {
+  const hint = document.createElement('small');
+  hint.textContent = message;
+  hint.id = input.id + '-error';
+  hint.className = 'field-error';
+  hint.setAttribute('role', 'alert');
+  input.after(hint);
+  input.setAttribute('aria-invalid', 'true');
+  input.setAttribute('aria-errormessage', hint.id);
+}
+
 export function diagnostics(target, items, form) {
-  target.hidden = !items.length;
-  target.replaceChildren(...items.map(item => {
-    const text = document.createElement('p');
-    text.textContent = describe(item);
+  target.replaceChildren();
+  for (const item of items) {
     const input = form?.elements.namedItem(inputIds[item.field] ?? item.field);
-    if (input) {
-      input.setAttribute('aria-invalid', 'true');
-      if (input.id === 'atm') text.textContent += ' Проверьте давление в настройках проекта.';
+    const message = describe(item);
+    if (input && fieldCodes.has(item.code) && input.type !== 'hidden' && !input.disabled && form.contains(input)) {
+      const hint = item.code === 'INVALID_VELOCITY_RANGE' ? 'Минимум выше максимума.'
+        : item.code === 'INVALID_NUMBER' ? 'Введите число.'
+        : item.code === 'NON_POSITIVE_VALUE' ? 'Введите число больше нуля.' : message;
+      if (document.activeElement === input && item.code === 'INVALID_NUMBER') {
+        // Устаревший результат уже снят. Даём закончить ввод числа.
+        const controller = new AbortController();
+        pendingError = controller;
+        const reveal = () => {
+          controller.abort();
+          showError(input, hint);
+        };
+        const timer = setTimeout(reveal, 650);
+        controller.signal.addEventListener('abort', () => clearTimeout(timer));
+        input.addEventListener('blur', reveal, { signal: controller.signal });
+      } else showError(input, hint);
+    } else {
+      const text = document.createElement('p');
+      text.textContent = message + (input?.id === 'atm' ? ' Проверьте давление в настройках проекта.' : '');
+      target.append(text);
     }
-    return text;
-  }));
+  }
+  target.hidden = !target.childElementCount;
 }

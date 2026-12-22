@@ -220,9 +220,14 @@
 #scheduleDialog th[aria-sort=descending] button::after { content:' ↓' }
 #scheduleDialog td { color:var(--ink); padding:7px; white-space:normal; overflow-wrap:anywhere; min-width:70px }
 #scheduleDialog td:last-child { min-width:155px }
+#scheduleDialog :is(td,th):nth-child(2) { width:24%; min-width:180px }
+.schedule-pressure { display:flex; align-items:center; justify-content:flex-end; white-space:nowrap }
+#schedulePressureUnit { width:auto; min-width:0; height:28px; min-height:0; padding:2px 3px; border:1px solid var(--line); font:inherit; color:inherit; cursor:pointer }
+#scheduleDialog td:nth-child(5) { white-space:nowrap }
 #scheduleDialog td button { white-space:normal; overflow-wrap:anywhere }
 @media print {
   #printReport .schedule-print :is(td,th) { width:auto; overflow-wrap:anywhere; white-space:normal; font-size:7pt; }
+  #printReport .schedule-print :is(td,th):nth-child(2) { width:22%; }
   #printReport .schedule-print :is(td,th):last-child { width:20%; }
   #printReport .schedule-print tr { break-inside:avoid; }
 }

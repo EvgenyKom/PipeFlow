@@ -1,4 +1,5 @@
 import { calculatePipeline as calculate } from '../core/calculatePipeline.js';
+import { isCkti } from '../data/ckti.js';
 import { generalLimits } from '../core/stoLimits.js';
 import { NumericRangeError } from '../core/flow.js';
 import { ThermoError } from '../thermo/waterSteam.js';
@@ -25,7 +26,7 @@ export function calculatePipeline(request) {
     if (error instanceof ThermoError) {
       const field = error.field === 'state' ? 'state' : 'state.' + error.field;
       const failures = [diagnostic(error.code, field, error.details)];
-      if (request.stoCheck) {
+      if (request.stoCheck && !isCkti(request.catalogId)) {
         const general = generalLimits(request.stoCheck.pressureGaugePa,
           request.state.mode === 'pt' ? request.state.temperatureK : undefined);
         if (general.pressure || general.temperature) failures.push(diagnostic('STO_LIMIT', 'catalogId', general));

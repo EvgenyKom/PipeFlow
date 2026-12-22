@@ -1,4 +1,5 @@
 import { createReport, printSelection } from '../reports/report.js';
+import { pressureHeading } from './schedule.js';
 import { renderPrint } from '../reports/print.js';
 import { reportCsv } from '../io/csv.js';
 import { downloadText } from './download.js';
@@ -95,7 +96,10 @@ export function initReportActions(getContext, adapter) {
     return createReport(current.result, current.values, getContext());
   }
 
-  function notify(message) {
+  let statusTimer;
+  function notify(message, temporary = false) {
+    clearTimeout(statusTimer);
+    if (temporary) statusTimer = setTimeout(() => { status.hidden = true; }, 4000);
     status.textContent = message;
     status.hidden = false;
   }
@@ -104,7 +108,7 @@ export function initReportActions(getContext, adapter) {
     if (!current) return;
     try {
       downloadText(reportCsv(report()), 'text/csv', 'PipeFlow-results.csv');
-      notify('CSV передан браузеру. Включено размеров — ' + current.result.rows.length + '.');
+      notify('CSV передан браузеру. Включено размеров — ' + current.result.rows.length + '.', true);
     } catch {
       notify('Не удалось подготовить CSV. Проверьте числовой диапазон и доступ к загрузкам.');
     }
@@ -114,6 +118,7 @@ export function initReportActions(getContext, adapter) {
     const schedule = document.getElementById('scheduleDialog');
     if (schedule.open) {
       const table = schedule.querySelector('table').cloneNode(true);
+      table.querySelector('.schedule-pressure').replaceWith(pressureHeading(byId('schedulePressureUnit').value));
       for (const button of table.querySelectorAll('button')) button.replaceWith(button.textContent);
       for (const item of table.querySelectorAll('[id]')) item.removeAttribute('id');
       const heading = document.createElement('h2');

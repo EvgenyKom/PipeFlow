@@ -1,9 +1,13 @@
 import './ui/styles/main.css';
 import './ui/styles/workspace.css';
+import './ui/styles/ckti.css';
+import { resetCkti, renderCkti } from './ui/ckti.js';
 import { localApiAdapter } from './adapters/localApiAdapter.js';
 import { createCalculation } from './ui/calculation.js';
 import { initForm } from './ui/form.js';
-import { diagnostics } from './ui/diagnostics.js';
+import './ui/styles/notices.css';
+import { renderNotices } from './ui/notices.js';
+import { clearFieldErrors, diagnostics } from './ui/diagnostics.js';
 import { clearResult, renderResult } from './ui/results.js';
 import { autoNearest, renderTable } from './ui/table.js';
 import { initProjects } from './ui/projects.js';
@@ -17,31 +21,37 @@ const { sync, read } = initForm(form);
 let result = null;
 const { setReport, setProject } = initReportActions(() => projects.reportContext(), localApiAdapter);
 initGuide();
-initReference(() => result?.selected?.pipeId);
+initReference(() => result?.ckti ? null : result?.selected?.pipeId);
 
 function clear() {
   result = null;
   setReport(null);
   clearResult();
+  resetCkti();
   renderTable(null);
-  diagnostics(byId('warnings'), []);
+  renderNotices(null);
 }
 
+let progressTimer;
 const calculate = createCalculation(localApiAdapter, {
   pending() {
     clear();
     diagnostics(byId('error'), []);
-    document.querySelectorAll('.controls [aria-invalid]').forEach(input => input.removeAttribute('aria-invalid'));
-    byId('status').textContent = 'Выполняется расчёт…';
+    clearFieldErrors(form);
+    clearTimeout(progressTimer);
+    progressTimer = setTimeout(() => { byId('status').textContent = 'Выполняется расчёт…'; }, 350);
   },
   failure(errors) {
+    clearTimeout(progressTimer);
     clear();
     byId('stoOverride').checked = false;
     byId('status').textContent = '';
     diagnostics(byId('error'), errors, form);
   },
   success(response, values) {
+    clearTimeout(progressTimer);
     renderResult(response, values);
+    renderCkti(response);
     const nearest = byId('withNearest');
     if (nearest.dataset.auto) {
       if (nearest.checked) byId('onlyPass').checked = true;
@@ -52,7 +62,7 @@ const calculate = createCalculation(localApiAdapter, {
       nearest.dataset.auto = 'true';
     }
     renderTable(response);
-    diagnostics(byId('warnings'), response.warnings.filter(item => !['STO_BLOCKED', 'STO_OVERRIDE'].includes(item.code)));
+    renderNotices(response);
     byId('status').textContent = '';
     if (!response.sto?.blocked) {
       projects.complete(response);
@@ -85,7 +95,7 @@ sync();
 const projects = initProjects({ adapter: localApiAdapter, form, read, sync, calculate, setProject });
 
 function update(event) {
-  if (['pressure', 'unit', 'temp', 'mode', 'catalog'].includes(event.target.id)) {
+  if (['pressure', 'unit', 'temp', 'mode', 'catalog', 'standard'].includes(event.target.id)) {
     byId('stoOverride').checked = false;
   }
   sync(event.target.id);
@@ -120,4 +130,5 @@ document.querySelector('.switch').addEventListener('change', () => {
   delete byId('withNearest').dataset.auto;
   renderTable(result);
 });
+byId('steelFilter').onchange = () => renderTable(result);
 byId('diameterFilter').addEventListener('input', () => renderTable(result));

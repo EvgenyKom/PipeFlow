@@ -1,10 +1,10 @@
 import { changeNode } from '../../src/projects/nodes.js';
 import { execFileSync } from 'node:child_process';
-import { compareRows, scheduleRow } from '../../src/ui/schedule.js';
+import { compareRows, displayScheduleRow, scheduleCsv, scheduleRow } from '../../src/ui/schedule.js';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import {
-  activeProject, activeLine, projectAtmosphere, projectTemplate, projectNodes, newProject, workspace, deleteLine, duplicateLine, openLine, saveLine, sameInput, dirtyDraft,
+  activeProject, activeLine, projectAtmosphere, projectTemplate, projectNodes, newProject, workspace, deleteLine, duplicateLine, openLine, saveLine, sameInput, dirtyDraft, scheduleUnit,
 } from '../../src/projects/workspace.js';
 import { prepareAtmosphere } from '../../src/ui/projectAtmosphere.js';
 import { differences } from '../../src/projects/comparison.js';
@@ -532,6 +532,53 @@ test('ведомость сортирует давление в Па и сохр
   ]);
   rows.sort((a, b) => compareRows(a, b, 4, -1));
   expect(rows.map(r => r.pressurePa)).toEqual([1000000, 800000, 500000, 392266, null]);
+});
+
+test('общая единица ведомости не изменяет параметры линий и порядок давлений', async () => {
+  const original = await savedLine();
+  const lines = [['4', 'kgf'], ['0,5', 'mpa'], ['-0,1', 'bar'], ['800', 'kpa'], ['', 'bar']]
+    .map(([pressure, unit]) => {
+      const line = structuredClone(original);
+      Object.assign(line.calculation.values, { pressure, unit });
+      return line;
+    });
+  const before = structuredClone(lines);
+  const raw = await Promise.all(lines.map(line => scheduleRow(line, localApiAdapter)));
+  for (const [unit, first] of [['mpa', 0.392266], ['bar', 3.92266], ['kgf', 4]]) {
+    const rows = raw.map(row => displayScheduleRow(row, unit));
+    expect(rows[0].cells).toHaveLength(9);
+    expect(rows[0].cells[4]).toBe(first);
+    expect(rows[0].cells[5]).toBe(raw[0].cells[6]);
+    rows.sort((a, b) => compareRows(a, b, 4, 1));
+    expect(rows.map(row => row.pressurePa)).toEqual([-10000, 392266, 500000, 800000, null]);
+    expect(rows.at(-1).cells[4]).toBe('Ошибка');
+  }
+  expect(lines).toEqual(before);
+});
+
+test('CSV ведомости содержит единый заголовок и числовое давление', async () => {
+  const line = await savedLine();
+  Object.assign(line.calculation.values, { pressure: '4', unit: 'kgf' });
+  const row = await scheduleRow(line, localApiAdapter);
+  const project = { name: 'Проект', schedulePressureUnit: 'mpa' };
+  const csv = scheduleCsv(project, [displayScheduleRow(row, 'mpa')]);
+  const [header, data] = csv.split('\r\n');
+  expect(header).toContain('"P изб., МПа";"D × s, мм"');
+  expect(header).not.toContain('"Ед."');
+  expect(data.split(';')[5]).toBe('"0,392266"');
+  expect(data).not.toContain('кгс/см²');
+});
+
+test('единица ведомости сохраняется отдельно для проекта и проверяется при импорте', () => {
+  const state = sample();
+  const project = activeProject(state);
+  expect(scheduleUnit(project)).toBe('kgf');
+  state.projects.push(newProject('Другой', project.draft));
+  project.schedulePressureUnit = 'bar';
+  expect(decodeWorkspace(encode(state)).projects.map(scheduleUnit)).toEqual(['bar', 'kgf']);
+  expect(scheduleUnit(decodeFile(encode(exportDocument(state, 'project'))).project)).toBe('bar');
+  project.schedulePressureUnit = 'psi';
+  expect(() => decodeWorkspace(JSON.stringify(state))).toThrow(/единица давления/);
 });
 
 test('ведомость показывает пересчитанную скорость без перезаписи сводки', async () => {

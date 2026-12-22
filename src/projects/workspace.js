@@ -4,6 +4,9 @@ import { maxFieldLength, parseNumber } from './fields.js';
 import { pressureToPa } from '../units/pressure.js';
 import { kelvinToCelsius } from '../units/temperature.js';
 
+export const scheduleUnits = ['kgf', 'mpa', 'bar'];
+export const scheduleUnit = project => project.schedulePressureUnit ?? 'kgf';
+
 export const maxProjects = 100;
 export const maxLines = 1000;
 const timestamp = () => new Date().toISOString();
@@ -39,7 +42,7 @@ export function activeLine(project) {
 }
 
 export function sameInput(a, b) {
-  return a.manualPipeId === b.manualPipeId && a.atmLocked === b.atmLocked
+  return a.manualPipeId === b.manualPipeId && a.manualVariantId === b.manualVariantId && a.atmLocked === b.atmLocked
     && Object.keys(a.values).every(key => a.values[key] === b.values[key]);
 }
 
@@ -59,7 +62,7 @@ function samePressure(a, b) {
 }
 
 export function sameCalculation(a, b) {
-  return a.manualPipeId === b.manualPipeId && samePressure(a.values, b.values) && Object.keys(a.values)
+  return a.manualPipeId === b.manualPipeId && a.manualVariantId === b.manualVariantId && samePressure(a.values, b.values) && Object.keys(a.values)
     .every(key => ['name', 'pipeSystem', 'pressure', 'unit'].includes(key) || a.values[key] === b.values[key]);
 }
 
@@ -96,7 +99,11 @@ export function snapshot(result) {
     velocityMS: selected?.velocityMS ?? null,
     velocityAccepted: selected?.velocityAccepted ?? false,
     warnings: result.warnings.map(item => item.code),
-    stoVersion: limits.version, methodVersion: result.methodVersion, thermoVersion: state.thermoVersion,
+    ...(result.ckti && { ckti: {
+      regimeId: result.ckti.regimeId, variantId: selected?.variantId ?? null, steel: selected?.steel ?? null,
+    } }),
+    stoVersion: result.ckti?.ruleVersion ?? limits.version,
+    methodVersion: result.methodVersion, thermoVersion: state.thermoVersion,
     catalogVersion: result.catalogVersion, apiVersion: result.apiVersion,
   };
 }

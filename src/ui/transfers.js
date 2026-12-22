@@ -20,7 +20,7 @@ export function initTransfers({ current, getResult, initial, replace, notice }) 
         }
         notice('Файл передан браузеру. Проверьте сохранённую копию в загрузках.');
       } catch (error) {
-        notice('Выгрузка не выполнена. ' + error.message);
+        notice('Выгрузка не выполнена. ' + error.message, true);
       }
     };
   }
@@ -64,7 +64,7 @@ export function initTransfers({ current, getResult, initial, replace, notice }) 
       replace(next);
       notice('Файл открыт. Сверьте пересчёт и прежний выбор перед сохранением.');
     } catch (error) {
-      notice('Файл не открыт. ' + (error instanceof TypeError ? 'Проверьте структуру и кодировку UTF-8.' : error.message));
+      notice('Файл не открыт. ' + (error instanceof TypeError ? 'Проверьте структуру и кодировку UTF-8.' : error.message), true);
     }
   };
 }

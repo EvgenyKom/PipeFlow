@@ -76,11 +76,11 @@ test('Контурные значки масштабируются в преде
   }
 });
 
-test('инструкция и оба снимка встроены в HTML, индикатор режима запуска убран', () => {
+test('инструкция и все снимки встроены в HTML, индикатор режима запуска убран', () => {
   const html = output[0].source;
   expect(html).toContain('id="guide"');
   expect(html).toContain('id="guideDialog"');
-  expect(html.match(/data:image\/webp;base64,/g)).toHaveLength(2);
+  expect(html.match(/data:image\/webp;base64,/g)).toHaveLength(11);
   expect(html).not.toContain('id="launch"');
   expect(html).not.toContain('Автономный режим');
 });

@@ -10,14 +10,15 @@ export function differs(calculation, atmosphere) {
 
 async function calculate(calculation, adapter) {
   const { values, manualPipeId } = calculation;
-  const { request, errors } = prepareRequest(values, manualPipeId);
+  const { request, errors } = prepareRequest(values, calculation.manualVariantId ?? manualPipeId);
   const result = errors ? { errors } : await adapter.calculatePipeline(request);
   const prefix = 'Линия «' + values.name + '». ';
   if (!result.ok) throw new Error(prefix + describe(result.errors[0]));
   if (result.sto.blocked || result.sto.override) {
     throw new Error(prefix + 'Требуется отдельная проверка ограничений СТО. Групповой пересчёт отменён.');
   }
-  if (manualPipeId && result.selected?.pipeId !== manualPipeId) {
+  if ((manualPipeId && result.selected?.pipeId !== manualPipeId)
+      || (calculation.manualVariantId && result.selected?.variantId !== calculation.manualVariantId)) {
     throw new Error(prefix + 'Не удалось сохранить ручной выбор размера.');
   }
   return result;
@@ -51,6 +52,8 @@ export async function prepareAtmosphere(project, atmosphere, adapter) {
     const old = line.summary;
     const details = [];
     if (old.pipeId !== next.pipeId) details.push((old.pipeId ?? '—') + ' → ' + (next.pipeId ?? '—'));
+    if (old.ckti?.regimeId !== next.ckti?.regimeId) details.push('изменится режим ЦКТИ');
+    if (old.ckti?.steel !== next.ckti?.steel) details.push('изменится сталь');
     if (old.phase !== next.phase) details.push('изменится фаза');
     if (!next.velocityAccepted) details.push('нет подтверждения по скорости');
     if (next.warnings.length) details.push(...result.warnings.map(describe));

@@ -1,10 +1,15 @@
+import { ckti } from '../data/ckti.js';
+import { steelLabel } from '../reports/ckti.js';
 import { metersToMillimeters } from '../units/length.js';
 import { number, pipeSize } from './format.js';
 import { velocityStatus } from '../reports/labels.js';
 
-export function visibleRows(result, filter, diameter) {
+const key = row => row?.variantId ?? row?.pipeId;
+
+export function visibleRows(result, filter, diameter, steel = '') {
   const target = diameter.trim().replace(',', '.');
   return result.rows.filter(row => {
+    if (steel && result.ckti && !ckti.materials[row.materialId].includes(steel)) return false;
     const visible = filter === 'showAll' || row.velocityAccepted
       || (filter === 'withNearest' && result.nearestPipeIds.includes(row.pipeId));
     return visible && (!target || /^\d+(?:\.\d*)?$/.test(target) && metersToMillimeters(row.outerDiameterM) === Number(target));
@@ -30,30 +35,37 @@ export function renderTable(result) {
   const foot = document.querySelector('#tableFoot');
   const count = document.querySelector('#count');
   body.replaceChildren();
+  foot.hidden = true;
   foot.textContent = '';
   count.textContent = '';
   if (!result) return;
 
   const filter = document.querySelector('input[name=show]:checked').id;
-  const rows = visibleRows(result, filter, document.querySelector('#diameterFilter').value);
+  const rows = visibleRows(result, filter, document.querySelector('#diameterFilter').value, document.querySelector('#steelFilter').value);
   const passed = result.rows.filter(row => row.velocityAccepted).length;
   count.textContent = `В диапазоне · ${passed} из ${result.rows.length}`;
-  const hidden = result.selected && !rows.some(row => row.pipeId === result.selected.pipeId);
-  foot.textContent = 'Показано ' + rows.length + (hidden ? '. Выбранная труба скрыта фильтром.' : '.');
-  if (filter === 'withNearest') foot.textContent += ' Ближайшие размеры определены по внутреннему диаметру.';
+  const hidden = result.selected && !rows.some(row => key(row) === key(result.selected));
+  const notes = [];
+  if (hidden) notes.push('Выбранная труба скрыта фильтром.');
+  if (filter === 'withNearest' && rows.some(row => !row.velocityAccepted)) {
+    notes.push('Ближайшие размеры определены по внутреннему диаметру.');
+  }
+  foot.textContent = notes.join(' ');
+  foot.hidden = !notes.length;
   if (!rows.length) {
     const cell = body.insertRow().insertCell();
     cell.colSpan = 5;
     cell.textContent = result.sto?.blocked && !result.rows.length
-      ? 'Подбор приостановлен из-за ограничений СТО.' : 'Нет типоразмеров по заданным фильтрам.';
+      ? (result.ckti ? 'Нет выбранного режима ЦКТИ.' : 'Подбор приостановлен из-за ограничений СТО.') : 'Нет типоразмеров по заданным фильтрам.';
   }
   for (const row of rows) {
     const tr = body.insertRow();
-    const chosen = row.pipeId === result.selected?.pipeId;
+    const chosen = key(row) === key(result.selected);
     tr.classList.toggle('chosen', chosen);
     tr.classList.toggle('outside', !row.velocityAccepted);
     const outside = result.sto?.excludedIds.includes(row.pipeId);
-    const values = [pipeSize(row) + (outside ? ' · вне условий СТО' : ''), number(metersToMillimeters(row.innerDiameterM), 1),
+    const label = pipeSize(row) + (row.steel ? ' · ' + steelLabel(row) : '');
+    const values = [label + (outside ? ' · вне условий СТО' : ''), number(metersToMillimeters(row.innerDiameterM), 1),
       number(row.velocityMS, 3), rowStatus(row, result, filter)];
     const labels = ['Наружный × стенка, мм', 'Внутренний, мм', 'Скорость, м/с', 'Результат'];
     for (const [index, value] of values.entries()) {
@@ -63,9 +75,9 @@ export function renderTable(result) {
     }
     const button = document.createElement('button');
     button.type = 'button';
-    button.dataset.pipe = row.pipeId;
+    button.dataset.pipe = key(row);
     button.textContent = chosen ? '✓ Выбран' : 'Выбрать';
-    button.setAttribute('aria-label', 'Выбрать трубу ' + pipeSize(row) + ' мм');
+    button.setAttribute('aria-label', 'Выбрать трубу ' + label);
     button.setAttribute('aria-pressed', String(chosen));
     tr.insertCell().append(button);
   }

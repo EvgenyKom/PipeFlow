@@ -1,3 +1,4 @@
+import { initCktiReference } from './ckti.js';
 import catalog from '../data/catalogs/sto-747-2014.json' with { type: 'json' };
 import velocities from '../data/velocities.json' with { type: 'json' };
 import registry from '../data/sources.json' with { type: 'json' };
@@ -55,8 +56,11 @@ export function initReference(selectedSize) {
     highlightSize(byId('catalogGroups'), selectedSize());
     dialog.showModal();
   };
+  initCktiReference(byId('reference').onclick);
   byId('closeReference').onclick = () => dialog.close();
-  dialog.addEventListener('close', () => byId('reference').focus());
+  dialog.addEventListener('close', () => {
+    if (!byId('guideDialog').open) byId('reference').focus();
+  });
   const buttons = dialog.querySelectorAll('[data-topic]');
   for (const button of buttons) {
     button.onclick = () => {

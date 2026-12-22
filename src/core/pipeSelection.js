@@ -18,6 +18,7 @@ function evaluatePipe(pipe, volumeFlowM3S, { minMS, maxMS }) {
   return {
     pipeId: pipe.outerDiameterMm + 'x' + pipe.wallThicknessMm,
     tableNumbers: [...pipe.tableNumbers],
+    ...(pipe.variantId && { variantId: pipe.variantId, materialId: pipe.materialId, steel: pipe.steel, note: pipe.note }),
     ...geometry,
     velocityMS,
     velocityAccepted,
