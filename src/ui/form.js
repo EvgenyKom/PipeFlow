@@ -109,7 +109,7 @@ export function restrictDecimalInput(field) {
   return () => { previous = { value: field.value }; };
 }
 
-const decimal = value => String(value).replace('.', ',');
+export const decimal = value => String(value).replace('.', ',');
 
 export function rangeDiffers(purpose, min, max) {
   return purpose.kind !== 'userDefined' && (parseNumber(min) !== purpose.minMS || parseNumber(max) !== purpose.maxMS);

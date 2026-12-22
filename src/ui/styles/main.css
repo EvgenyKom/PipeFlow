@@ -13,7 +13,7 @@
 body, h1, h2, h3, p, dl, dd { margin: 0; }
 .wrap { width: min(1470px, 94%); margin: auto; }
 .top { background: white; border-bottom: 1px solid var(--line); }
-.bar, .brand, h2, button, .pair, .state, .limits, .table-head, .filters, .switch, .badges, .lock {
+.bar, .brand, h2, button, .pair, .state, .table-head, .filters, .switch, .badges, .lock {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -62,7 +62,7 @@ button .icon, .search .icon { transform: scale(.8); }
 .pair { align-items: end; gap: 12px; }
 .pair label { flex: 1; }
 .pressure label:first-child { flex: 1.8; }
-small, .table-foot, .limits, #count, .storage-note { font-size: 13px; color: var(--muted); }
+small, .table-foot, #count, .storage-note { font-size: 13px; color: var(--muted); }
 .storage-note:has(#savePipe[hidden]) { display: none; }
 .storage-note { margin: -9px 21px 14px; }
 .fields > small { margin-top: -7px; }
@@ -144,10 +144,8 @@ details small { display: block; margin-top: 8px; }
 .metrics div + div { border-left: 1px solid var(--line); }
 dt, dd { font-size: 13px; color: var(--muted); }
 dd strong { font-size: clamp(19px, 1.7vw, 26px); font-weight: 650; color: var(--ink); }
-.state, .limits { align-items: start; padding: 15px 22px; overflow-wrap: anywhere; }
+.state { align-items: start; padding: 15px 22px; overflow-wrap: anywhere; }
 .state { border-top: 1px solid var(--line); background: #f7fbfe; }
-.limits p { font-size: 13px; margin-top: 4px; color: var(--muted); }
-.limits { padding: 0 6px; }
 #error, #warnings, #status:not(:empty) { padding: 14px 20px; border-radius: 10px; }
 #status:empty { display: none; }
 #error { color: #952724; background: #fff2f1; border: 1px solid #efb6b5; }

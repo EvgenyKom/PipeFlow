@@ -103,6 +103,7 @@
   .print-fields dt, .print-fields dd { font-size: 8.5pt; padding: .65mm 0; border-bottom: .5pt solid #ced8de; color: inherit; }
   .print-fields dd { text-align: right; font-weight: 600; }
   #printReport p { margin: 1.5mm 0; break-inside: avoid; }
+  #printReport footer { margin-top: 3mm; border-top: .5pt solid #aebcc6; font-size: 8pt; break-inside: avoid; }
   #printReport .print-warning { font-weight: 700; border-left: 2pt solid; padding-left: 2mm; }
   #printReport h2 + p { break-after: avoid; }
   #printReport table { display: table; table-layout: fixed; border-collapse: collapse; width: 100%; white-space: normal; }

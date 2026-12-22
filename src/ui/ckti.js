@@ -1,4 +1,4 @@
-import { ckti, cktiAuto, cktiRegimes, cktiRevision, regimeById } from '../data/ckti.js';
+import { ckti, cktiAuto, cktiRegimes, regimeById } from '../data/ckti.js';
 import { regimeLabel, steelLabel } from '../reports/ckti.js';
 
 const byId = id => document.getElementById(id);
@@ -19,9 +19,6 @@ function chooseRegime(id) {
 export function resetCkti() {
   for (const id of ['cktiResult', 'cktiChoices', 'steelFilter']) byId(id).hidden = true;
   byId('cktiGroups').querySelector('.match')?.classList.remove('match');
-  const high = byId('standard').value === 'ckti';
-  byId('geometrySource').textContent = high ? ckti.standard + '. ' + cktiRevision
-    + ' Прочность и применимость материала не проверены.' : 'Геометрия по СТО 79814898 747-2014.';
   byId('catalog').querySelector('[value="ckti-auto"]').textContent = 'Автоматический подбор';
 }
 

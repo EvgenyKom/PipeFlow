@@ -53,8 +53,8 @@ function printPage(report) {
     warning.className = 'print-warning';
     content.push(warning);
   }
-  for (const text of [...report.comparison, ...report.limitations]) content.push(element('p', text));
-  content.push(element('p', report.versions.map(([key, value]) => key + ' ' + value).join(' · ')));
+  for (const text of report.information) content.push(element('p', 'Сведения · ' + text));
+  for (const text of report.comparison) content.push(element('p', text));
   if (report.rows.length) {
     content.push(element('h2', 'Выбранный типоразмер'), pipeTable(report.rows));
   } else {
@@ -66,5 +66,14 @@ function printPage(report) {
 }
 
 export function renderPrint(target, reports) {
-  target.replaceChildren(...reports.map(printPage));
+  const pages = reports.map(printPage);
+  if (pages.length) {
+    const footer = element('footer');
+    const sources = new Set(reports.flatMap(report => report.limitations));
+    const versions = new Set(reports.flatMap(report => report.versions.map(([key, value]) => key + ' ' + value)));
+    if (reports.length > 1) footer.append(element('strong', 'Источники и версии для всех линий проекта'));
+    footer.append(element('p', [...sources].join(' ')), element('p', [...versions].join(' · ')));
+    pages.at(-1).append(footer);
+  }
+  target.replaceChildren(...pages);
 }

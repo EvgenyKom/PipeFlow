@@ -93,6 +93,7 @@ theme.onclick = () => {
 
 sync();
 const projects = initProjects({ adapter: localApiAdapter, form, read, sync, calculate, setProject });
+await projects.start();
 
 function update(event) {
   if (['pressure', 'unit', 'temp', 'mode', 'catalog', 'standard'].includes(event.target.id)) {

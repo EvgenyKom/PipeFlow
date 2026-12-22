@@ -4,7 +4,7 @@ import { maxFieldLength } from './fields.js';
 const system = line => line.calculation.values.pipeSystem.trim();
 const byName = (a, b) => a.localeCompare(b, 'ru');
 
-function copyName(name, names) {
+export function copyName(name, names) {
   for (let i = 1; ; i++) {
     const suffix = i === 1 ? ' (копия)' : ' (копия ' + i + ')';
     const candidate = (name || 'Без названия').slice(0, maxFieldLength - suffix.length).trimEnd() + suffix;
@@ -22,7 +22,7 @@ function insert(list, item, anchor, after) {
 }
 
 // Зафиксировать видимый порядок целиком, в том числе скрытые поиском строки.
-function manual(project) {
+export function preserveTreeOrder(project) {
   if (!project.manualOrder) {
     project.pipelines.sort((a, b) => byName(a.calculation.values.name, b.calculation.values.name));
   }
@@ -77,7 +77,7 @@ export function arrangeTree(state, source, target, copy = false) {
   if (node && !from.manualOrder) {
     lines.sort((a, b) => byName(a.calculation.values.name, b.calculation.values.name));
   }
-  manual(to);
+  preserveTreeOrder(to);
   to.updatedAt = now;
   if (!copy) from.updatedAt = now;
   let name = target.node ?? '';

@@ -6,7 +6,7 @@ export const maxBytes = 10_000_000;
 const encoder = new TextEncoder();
 
 function checkSize(raw) {
-  requireValid(encoder.encode(raw).length <= maxBytes, 'Размер JSON превышает 10 000 000 байт.');
+  requireValid(encoder.encode(raw).length <= maxBytes, 'Размер файла превышает 10 000 000 байт.');
 }
 
 export function encode(document) {
@@ -20,7 +20,7 @@ function parse(raw) {
   try {
     return JSON.parse(raw);
   } catch {
-    throw new Error('Не удалось прочитать JSON. Проверьте содержимое файла.');
+    throw new Error('Не удалось прочитать файл. Проверьте его содержимое.');
   }
 }
 
@@ -51,6 +51,7 @@ export function exportDocument(state, kind, result = null) {
 
 export function prepareImport(state, document, restore = false) {
   checkDocument(document);
+  requireValid(document.application !== 'pipeflow-node', 'Выберите «Обмен расчётами» → «Импорт узла».');
   let next;
   if (restore) {
     requireValid(document.application === 'pipeflow-workspace', 'Для восстановления нужна резервная копия.');

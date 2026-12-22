@@ -186,6 +186,14 @@ export function checkDocument(data) {
   requireValid(data?.version === 1, 'Неподдерживаемая версия файла PipeFlow.');
   const header = ['application', 'version'];
   switch (data.application) {
+    case 'pipeflow-node':
+      shape(data, [...header, 'name', 'pipelines']);
+      text(data.name, maxFieldLength, true);
+      requireValid(data.name === data.name.trim(), 'Проверьте название узла.');
+      checkLines(data.pipelines);
+      requireValid(data.pipelines.every(line => line.calculation.values.pipeSystem.trim() === data.name),
+        'В файле есть линии из другого узла.');
+      break;
     case 'pipeflow-library':
       shape(data, [...header, 'pipelines']);
       checkLines(data.pipelines);

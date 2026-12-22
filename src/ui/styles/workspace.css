@@ -73,6 +73,11 @@
   #libraryList .remove:hover { text-decoration: underline; }
   #reset { margin: 12px 0 0; font-size: 13px; }
   #transfers { padding: 14px; }
+  #transfers details { background: var(--soft); margin-top: 6px; }
+  #transfers summary { font-size: 14px; font-weight: 600; }
+  #transfers .tools { margin-top: 10px; }
+  #transfers kbd { font: 12px "Segoe UI", sans-serif; opacity: .9; }
+  @media (max-width: 1300px) { #transfers kbd { display: none; } }
   .controls { padding: 16px 20px 10px; }
   .line-header, .line-name, .advanced { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .line-path, .node-field { display: flex; align-items: center; gap: 7px; }
@@ -223,15 +228,24 @@
 #scheduleDialog :is(td,th):nth-child(2) { width:24%; min-width:180px }
 .schedule-pressure { display:flex; align-items:center; justify-content:flex-end; white-space:nowrap }
 #schedulePressureUnit { width:auto; min-width:0; height:28px; min-height:0; padding:2px 3px; border:1px solid var(--line); font:inherit; color:inherit; cursor:pointer }
-#scheduleDialog td:nth-child(5) { white-space:nowrap }
+#scheduleDialog td:is(:nth-child(5), :nth-child(6), :nth-child(9)) { white-space:nowrap }
+#scheduleDialog td:nth-child(7) { min-width:90px }
+#scheduleDialog td[title] { cursor:help; text-decoration:underline dotted var(--muted); text-underline-offset:3px }
 #scheduleDialog td button { white-space:normal; overflow-wrap:anywhere }
 @media print {
-  #printReport .schedule-print :is(td,th) { width:auto; overflow-wrap:anywhere; white-space:normal; font-size:7pt; }
-  #printReport .schedule-print :is(td,th):nth-child(2) { width:22%; }
-  #printReport .schedule-print :is(td,th):last-child { width:20%; }
+  #printReport .schedule-print :is(td,th) { padding:1.2mm .7mm; overflow-wrap:anywhere; white-space:normal; font-size:7pt; }
+  #printReport .schedule-print :is(td,th):is(:nth-child(-n+2),:last-child) { text-align:left; }
+  #printReport .schedule-print th:first-child { width:10%; }
+  #printReport .schedule-print th:nth-child(2) { width:14%; }
+  #printReport .schedule-print th:nth-child(3) { width:5%; }
+  #printReport .schedule-print th:nth-child(4) { width:6%; }
+  #printReport .schedule-print th:is(:nth-child(5),:nth-child(9)) { width:9%; }
+  #printReport .schedule-print th:is(:nth-child(6),:nth-child(7),:nth-child(10)) { width:8%; }
+  #printReport .schedule-print th:nth-child(8) { width:7%; }
+  #printReport .schedule-print th:last-child { width:16%; }
   #printReport .schedule-print tr { break-inside:avoid; }
 }
-@media (max-width: 640px) {
+@media screen and (max-width: 1050px) {
   #scheduleDialog table { display:table; }
   #scheduleDialog thead { display:table-header-group; position:static; clip-path:none; width:auto; height:auto; }
   #scheduleDialog tbody { display:table-row-group; }
@@ -243,10 +257,10 @@
 #scheduleSearch { width:min(320px,100%); margin-right:auto }
 #scheduleDialog tbody td:nth-child(2) button { margin:0; border:none; background:transparent; color:var(--blue); text-align:left; justify-content:start }
 #scheduleDialog tbody td:nth-child(2) button:hover { text-decoration:underline }
-#scheduleDialog :is(th,td):nth-child(2), #scheduleDialog td:last-child { text-align:left }
+#scheduleDialog :is(th,td):nth-child(2), #scheduleDialog :is(th,td):last-child { text-align:left }
 #scheduleDialog th { padding:4px 7px }
 #scheduleDialog th button { margin-left:auto }
-#scheduleDialog th:nth-child(-n+2) button { margin:0 }
+#scheduleDialog th:is(:nth-child(-n+2), :last-child) button { margin:0 }
 #scheduleDialog tbody tr.issue td:last-child { color:#a34605 }
 .dark #scheduleDialog tbody tr.issue td:last-child { color:#ffc28d }
 .file-mark { font-style: normal; font-size: 15px; color: var(--muted); }

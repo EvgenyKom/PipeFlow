@@ -15,7 +15,7 @@ export function initProjectFiles({ project, current, replace, remove, persist, n
   function status(item) {
     const link = links.get(item.id);
     if (errors.has(item.id)) return ['!', errors.get(item.id), 'error'];
-    if (!link) return ['○', 'Файл не подключён. Сохраните проект на диск.', 'local'];
+    if (!link) return ['○', 'Файл не подключён', 'local'];
     if (link.snapshot !== JSON.stringify(item)) return ['●', 'Есть изменения после сохранения · ' + link.name, 'changed'];
     return ['✓', 'Сохранено · ' + link.name, 'saved'];
   }
@@ -126,7 +126,9 @@ export function initProjectFiles({ project, current, replace, remove, persist, n
       if (!file) {
         if (!window.showOpenFilePicker) return choose();
         try {
-          [handle] = await window.showOpenFilePicker({ types });
+          [handle] = await window.showOpenFilePicker({
+            types: [{ description: 'Проект PipeFlow', accept: { 'application/json': ['.pipeflow', '.json'] } }],
+          });
         } catch (error) {
           if (error.name === 'AbortError') return;
           return choose();
@@ -135,7 +137,14 @@ export function initProjectFiles({ project, current, replace, remove, persist, n
       }
       const raw = await readProjectText(file);
       const incoming = decodeFile(raw, initial);
-      if (!incoming.project) throw new Error('Выберите отдельный проект. Для других файлов используйте импорт JSON.');
+      if (incoming.application === 'pipeflow-node') throw new Error('Выберите «Обмен расчётами» → «Импорт узла».');
+      if (incoming.application === 'pipeflow-workspace') {
+        if (!confirm('Добавить проекты из копии (' + incoming.projects.length + ')? Открытые проекты сохранятся. При совпадении будет создана копия.')) return;
+        replace(prepareImport(current(), incoming));
+        notice('Проекты добавлены. Сверьте пересчёт и прежний выбор.');
+        return;
+      }
+      if (!incoming.project) throw new Error('Для загрузки линий выберите «Обмен расчётами» → «Импорт трубопровода».');
       const duplicate = current().projects.some(p => p.id === incoming.project.id);
       if (duplicate && !confirm('Проект с этим идентификатором уже открыт. Добавить независимую копию?')) return;
       const next = prepareImport(current(), incoming);

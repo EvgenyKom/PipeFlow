@@ -21,7 +21,8 @@ export function reportCsv(report) {
       .map(([label, value]) => [label, value]),
     ...report.warnings.map(message => ['Предупреждение', message]),
     ...report.comparison.map(message => ['Сравнение', message]),
-    ...report.limitations.map(message => ['Ограничение', message]),
+    ...report.information.map(message => ['Сведения', message]),
+    ...report.limitations.map(message => ['Источник', message]),
     ['Проверено типоразмеров', report.rows.length], [], columns,
     ...report.rows.map(row => row.cells),
   ];

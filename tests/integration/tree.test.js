@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { changeNode } from '../../src/projects/nodes.js';
 import { arrangeTree } from '../../src/projects/tree.js';
 import { newProject, workspace, saveLine, activeLine, projectNodes } from '../../src/projects/workspace.js';
-import { decodeFile, decodeWorkspace, encode, exportDocument } from '../../src/io/files.js';
+import { nodeDocument, planNodeImport, prepareNodeImport } from '../../src/io/nodeFile.js';
+import { decodeFile, decodeWorkspace, encode, exportDocument, prepareImport } from '../../src/io/files.js';
 import { prepareRequest } from '../../src/ui/form.js';
 import { localApiAdapter } from '../../src/adapters/localApiAdapter.js';
 import { groupLines } from '../../src/ui/library.js';
@@ -32,6 +33,83 @@ async function example() {
 
 const groups = (p, query = '') => groupLines(p.pipelines, query, p.nodeNames, p.manualOrder);
 const names = p => groups(p).find(([name]) => name === 'Узел')[1].map(l => l.calculation.values.name);
+
+test('файл узла включает только сохранённые линии в порядке дерева, без черновика и других узлов', async () => {
+  const { a, state, b } = await example();
+  a.draft.values.flow = '9000';
+  a.pipelines[1].calculation.values.pipeSystem = 'Я';
+  expect(nodeDocument(a, 'Узел').pipelines.map(line => line.calculation.values.name)).toEqual(['А', 'В']);
+  a.manualOrder = true;
+  const data = decodeFile(encode(nodeDocument(a, 'Узел')));
+  expect(data).toEqual({ application: 'pipeflow-node', version: 1, name: 'Узел', pipelines: [a.pipelines[0], a.pipelines[2]] });
+  state.activeProjectId = b.id;
+  const before = structuredClone(state);
+  const next = prepareNodeImport(state, data, true);
+  expect(state).toEqual(before);
+  const imported = decodeWorkspace(encode(next)).projects[1];
+  expect(names(imported)).toEqual(['В', 'А']);
+  expect(imported.draft).toEqual(b.draft);
+  expect(imported.atmosphere).toEqual(b.atmosphere);
+  expect(imported.pipelines[0].calculation).toEqual(data.pipelines[0].calculation);
+  expect(imported.pipelines[0].id).not.toBe(a.pipelines[0].id);
+  expect(imported.pipelines[0].summary).toEqual(a.pipelines[0].summary);
+});
+
+test('узел по умолчанию копируется, исходная линия и активный черновик не меняются', async () => {
+  const { state, a } = await example();
+  const data = nodeDocument(a, 'Узел');
+  const next = prepareNodeImport(prepareNodeImport(state, data), data);
+  const p = decodeFile(encode(exportDocument(next, 'project'))).project;
+  expect(projectNodes(p)).toEqual(['А', 'Узел', 'Я', 'Узел (копия)', 'Узел (копия 2)']);
+  expect(p.pipelines).toHaveLength(9);
+  expect(p.pipelines.at(-1).calculation.values.pipeSystem).toBe('Узел (копия 2)');
+  expect(activeLine(p)).toEqual(activeLine(a));
+  expect(p.draft).toEqual(a.draft);
+  expect(data.pipelines[0].calculation.values.pipeSystem).toBe('Узел');
+});
+
+test('объединение сохраняет разные версии и пропускает повторы независимо от порядка ключей и ID', async () => {
+  const { state, a } = await example();
+  const data = nodeDocument(a, 'Узел');
+  const [first, second, third] = data.pipelines;
+  first.id = 'external';
+  first.summary = Object.fromEntries(Object.entries(first.summary).reverse());
+  second.calculation.values.flow = '860';
+  third.calculation.values.name = 'Д';
+  const plan = planNodeImport(a, data, true);
+  expect(plan.skipped).toEqual([first]);
+  expect(plan.conflicts).toEqual([second]);
+  const next = prepareNodeImport(state, data, true);
+  expect(names(next.projects[0])).toEqual(['А', 'Б', 'В', 'Б', 'Д']);
+  expect(prepareNodeImport(next, data, true)).toEqual(next);
+});
+
+test('можно передать пустой узел, нельзя экспортировать группу без узла или подменить содержимое', async () => {
+  const { state, a, b } = await example();
+  const empty = nodeDocument(a, 'Я');
+  const imported = prepareNodeImport(workspace(b), decodeFile(encode(empty))).projects[0];
+  expect(projectNodes(imported)).toEqual(['Узел', 'Я']);
+  expect(imported.pipelines).toEqual([]);
+  expect(() => nodeDocument(a, '')).toThrow();
+  expect(() => prepareNodeImport(state, state)).toThrow(/pfnode/);
+  const data = nodeDocument(a, 'Узел');
+  expect(() => prepareImport(state, data)).toThrow(/Импорт узла/);
+  expect(() => decodeFile(JSON.stringify({ ...data, name: 'Я' }))).toThrow(/другого узла/);
+  expect(() => decodeFile(JSON.stringify({ ...empty, name: ' ' }))).toThrow();
+  expect(() => decodeFile(JSON.stringify({ ...empty, version: 2 }))).toThrow();
+  expect(() => decodeFile(JSON.stringify({ ...data, pipelines: [data.pipelines[0], data.pipelines[0]] }))).toThrow();
+});
+
+test('лимит учитывает только добавляемые линии, при ошибке проект остаётся целым', async () => {
+  const { state, a } = await example();
+  const data = nodeDocument(a, 'Узел');
+  const line = a.pipelines[0];
+  while (a.pipelines.length < 1000) a.pipelines.push({ ...line, id: String(a.pipelines.length) });
+  expect(planNodeImport(a, data, true).exceedsLimit).toBe(false);
+  expect(() => prepareNodeImport(state, data)).toThrow(/1000/);
+  expect(a.pipelines).toHaveLength(1000);
+  expect(a.manualOrder).toBeUndefined();
+});
 
 test('порядок проектов и независимая копия с новой активной линией', async () => {
   const { state, a, b, other } = await example();

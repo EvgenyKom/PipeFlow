@@ -3,9 +3,10 @@ import { localApiAdapter as adapter } from '../../src/adapters/localApiAdapter.j
 import { prepareRequest } from '../../src/ui/form.js';
 import { prepareAtmosphere } from '../../src/ui/projectAtmosphere.js';
 import { savedReports } from '../../src/ui/projectPrint.js';
-import { scheduleRow } from '../../src/ui/schedule.js';
+import { displayScheduleRow, scheduleCsv, scheduleRow } from '../../src/ui/schedule.js';
 import { visibleRows } from '../../src/ui/table.js';
 import { differences } from '../../src/projects/comparison.js';
+import { nodeDocument, prepareNodeImport } from '../../src/io/nodeFile.js';
 import { arrangeTree } from '../../src/projects/tree.js';
 import { newProject, saveLine, workspace } from '../../src/projects/workspace.js';
 import { createReport } from '../../src/reports/report.js';
@@ -30,6 +31,19 @@ async function setup(input = draft) {
   return { project, result, state: workspace(project), line: project.pipelines[0] };
 }
 
+test('файл узла сохраняет ручное исполнение ЦКТИ и сталь при пересчёте в другом проекте', async () => {
+  const { project, line } = await setup(draft);
+  const data = decodeFile(encode(nodeDocument(project, 'Котёл')));
+  const target = newProject('Получатель', draft);
+  const imported = prepareNodeImport(workspace(target), data).projects[0].pipelines[0];
+  expect(imported.calculation.manualVariantId).toBe(variant);
+  expect(imported.summary.ckti).toEqual(line.summary.ckti);
+  const row = await scheduleRow(imported, adapter);
+  expect(row.cells[6]).toBe(line.summary.ckti.steel);
+  expect(row.cells[9]).toBe('Вручную');
+  expect(row.cells.at(-1)).not.toContain('Расхождение');
+});
+
 test('вода при 6 МПа изб. и 105 °C — А.2 с отметкой в отчёте и проекте', async () => {
   const input = {
     manualPipeId: null, atmLocked: true,
@@ -41,6 +55,7 @@ test('вода при 6 МПа изб. и 105 °C — А.2 с отметкой �
   expect(decodeWorkspace(encode(state)).projects[0].pipelines[0].summary.warnings).toEqual(['CKTI_WATER_LIMIT']);
   const [report] = await savedReports(project, 'project', adapter);
   expect(report.warnings.join()).toContain('115 °C');
+  expect(JSON.stringify(report)).not.toMatch(/замен[аеы] стали|освоению производства|прочност/i);
   expect(reportCsv(createReport(result, input.values))).toContain('115 °C');
 });
 
@@ -52,11 +67,27 @@ test('идентичные 76 × 13 из разных сталей различ�
   expect(result.selected.variantId).toBe(variant);
   const report = createReport(result, values);
   expect(report.rows.filter(r => r.chosen)).toHaveLength(1);
+  expect(report.warnings.join()).toContain('освоению производства');
   const csv = reportCsv(report);
   for (const text of ['СТО ЦКТИ 10.003-2007', 'Б.2', '15Х1М1Ф', '12Х1МФ', 'Таблицы по изм. № 4.']) {
     expect(csv).toContain(text);
   }
   expect(csv).not.toMatch(/кг\/м(?!³)|\bDN\b|747-2014/);
+});
+
+test('дополнительная сталь выводится как сведение только для выбранного исполнения', async () => {
+  const valuesB5 = { ...values, temp: '510', flow: '250' };
+  const input = { ...draft, values: valuesB5, manualVariantId: 'ckti-b5-515:426x38:15h' };
+  const { result, line } = await setup(input);
+  const report = createReport(result, valuesB5);
+  expect(report.information.join()).toContain('Дополнительная марка стали');
+  expect(report.warnings.join()).not.toContain('марка стали');
+  expect(reportCsv(report)).toContain('"Сведения";"Дополнительная марка стали');
+  const row = await scheduleRow(line, adapter);
+  expect(row.level).toBe('info');
+  expect(row.cells.at(-1)).toContain('Сведения · Дополнительная марка стали');
+  const main = await compute({ ...input, manualVariantId: 'ckti-b5-515:426x38:12h' });
+  expect(createReport(main, valuesB5).information).toEqual([]);
 });
 
 test('расчёт, проект и резервная копия сохраняют режим и исполнение независимо от геометрии', async () => {
@@ -102,8 +133,15 @@ test('смешанные ведомость и печать используют
   saveLine(project, await compute(project.draft));
   const loaded = decodeWorkspace(encode(state)).projects[0];
   const [a, b] = await Promise.all(loaded.pipelines.map(line => scheduleRow(line, adapter)));
-  expect(a.cells[8]).toMatch(/ЦКТИ.*Б.2.*15Х1М1Ф/);
-  expect(b.cells[8]).not.toMatch(/ЦКТИ/);
+  expect(a.cells[6]).toBe('15Х1М1Ф');
+  expect(a.cells.slice(8, 10)).toEqual(['ЦКТИ Б.2', 'Вручную']);
+  expect(a.catalogTitle).toMatch(/Б.2.*МПа абс.*560 °C.*автоматический/);
+  expect(b.cells[6]).toBe('—');
+  expect(b.cells[8]).toBe('СТО 747');
+  const csv = scheduleCsv(loaded, [a, b].map(row => displayScheduleRow(row, 'kgf')));
+  expect(csv).toContain('"Сталь";"V, м/с";"Сортамент";"Выбор"');
+  expect(csv).toContain('"ЦКТИ Б.2";"Вручную"');
+  expect(csv).toContain('"СТО 747";"Авто"');
   const reports = await savedReports(loaded, 'project', adapter);
   expect(reports[0].rows).toHaveLength(1);
   expect(reports[0].rows[0].cells[6]).toContain('15Х1М1Ф');

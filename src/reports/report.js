@@ -9,7 +9,8 @@ import { cubicMetersPerSecondToPerHour } from '../units/flow.js';
 import { metersToMillimeters } from '../units/length.js';
 import { displayPressures } from './pressures.js';
 import { kelvinToCelsius } from '../units/temperature.js';
-import { noFitLabels, thermalLabels, phases, velocityStatus, warningMessages } from './labels.js';
+import { noFitLabels, thermalLabels, phases, velocityStatus } from './labels.js';
+import { reportNotices } from './noticeLevels.js';
 import { stoMessage } from './sto.js';
 
 const modes = { pt: 'По температуре и давлению', satLiquid: 'Насыщенная вода', satSteam: 'Насыщенный пар' };
@@ -94,7 +95,7 @@ export function createReport(result, values, context = {}) {
     ...(deviation ? [['Отклонение от ' + (deviation.deltaMS > 0 ? 'максимума' : 'минимума') + ', м/с', deviation.deltaMS, 3]] : []),
     ...(deviation?.percent != null ? [['Отклонение, %', deviation.percent, 1]] : []),
   ];
-  const warnings = result.warnings.map(item => warningMessages[item.code] ?? item.code);
+  const { warnings, information } = reportNotices(result.warnings.map(item => item.code));
   if (result.sto?.excludedIds.length) {
     const note = result.sto.override ? '' : ' Исключено типоразмеров — ' + result.sto.excludedIds.length + '.';
     warnings.push(stoMessage(result.sto) + note);
@@ -102,17 +103,16 @@ export function createReport(result, values, context = {}) {
   if (!result.proposed) warnings.push('В выбранном сортаменте нет трубы в заданном диапазоне скорости.'
     + (noFit ? ' ' + noFitLabels[noFit] + '.' : ''));
   const limitations = [
-    'Предварительный подбор по скорости для одного режима. Прочность, потери давления и применимость материала и стенки к рабочим условиям не проверены.',
-    result.ckti ? cktiRevision + ' * Условие замены стали для малых диаметров проверьте отдельно.'
+    result.ckti ? ckti.standard + '. ' + cktiRevision
       : 'Геометрия по СТО 79814898 747-2014. Сверка с первоисточником не завершена.',
   ];
   const versions = [
-    ['PipeFlow', packageInfo.version], ['Формат проекта', '1'], ['Правила СТО', result.ckti?.ruleVersion ?? limits.version],
+    ['PipeFlow', packageInfo.version], [result.ckti ? 'Правила ЦКТИ' : 'Правила СТО 747', result.ckti?.ruleVersion ?? limits.version],
     ['Методика', result.methodVersion], ['Свойства', state.thermoVersion],
-    ['Каталог', result.catalogVersion], ['API', result.apiVersion],
+    [result.ckti ? 'Каталог ЦКТИ' : 'Каталог СТО 747', result.catalogVersion],
   ];
   return {
-    identity, inputs, properties, selection, warnings, comparison: context.comparison ?? [],
+    identity, inputs, properties, selection, warnings, information, comparison: context.comparison ?? [],
     limitations, versions, rows: result.rows.map(row => pipeRow(row, result)),
   };
 }

@@ -27,5 +27,8 @@ test('поиск по пояснениям и раскрываемым сооб�
   expect(searchTopics('Б.5')).toContain(topics[4]);
   expect(searchTopics('загрузка проекта')).toEqual([topics[10]]);
   expect(searchTopics('сохранение проекта папку')).toEqual([topics[10]]);
+  expect(searchTopics('импорт узла .pfnode')).toEqual([topics[10]]);
+  expect(searchTopics('экспорт узла передать')).toEqual([topics[10]]);
+  expect(searchTopics('Примерная ТЭЦ')).toEqual([topics[0]]);
   expect(searchTopics('абракадабра')).toEqual([]);
 });

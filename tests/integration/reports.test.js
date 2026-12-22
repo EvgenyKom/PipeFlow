@@ -36,7 +36,7 @@ test.each(cases.filter(row => !row.expected.error))('$id · весь сорта�
   expect(csv).not.toContain('Запас');
   expect(csv).toContain(result.state.thermoVersion);
   expect(csv).toContain(result.methodVersion);
-  expect(csv).toContain('не проверены');
+  expect(csv).not.toMatch(/прочност|потери давления/i);
   expect(csv).not.toMatch(/NaN|Infinity|undefined/);
   const lines = csv.trimEnd().split('\r\n');
   const start = lines.findIndex(line => line.includes('"Наружный, мм"'));

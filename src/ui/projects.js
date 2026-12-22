@@ -15,6 +15,8 @@ import { maxFieldLength, oversizedFields } from '../projects/fields.js';
 import { encode } from '../io/files.js';
 import { compareSaved, renderLibrary } from './library.js';
 import { initProjectFiles } from './projectFiles.js';
+import { createExampleProject } from './exampleProject.js';
+import { initNodeFiles } from './nodeFiles.js';
 import { initTransfers } from './transfers.js';
 
 const byId = id => document.getElementById(id);
@@ -51,7 +53,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     byId('backupNow').hidden = !storageError;
   });
 
-  function storageStatus(error, advice = 'Скачайте JSON до закрытия страницы.') {
+  function storageStatus(error, advice = 'Скачайте резервную копию до закрытия страницы.') {
     storageError = error;
     byId('backupNow').hidden = !error && changesSinceBackup < 25;
     message('storageWarning', error && error + ' Изменения только в памяти. ' + advice);
@@ -70,7 +72,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     projectFiles.paint();
     if (!storageError && ++changesSinceBackup === 25) {
       byId('backupNow').hidden = false;
-      notice('Пора обновить резервную копию. Скачайте все проекты через «Файлы».');
+      notice('Пора обновить резервную копию. Откройте «Файлы» → «Резервное копирование».');
     }
   }
   function persist(immediate = false, touch = true) {
@@ -352,6 +354,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
   byId('newNode').onclick = () => manageNode('');
   function manageNode(name) {
     sourceNode = name;
+    byId('quickExportNode').hidden = !name;
     byId('nodeTitle').textContent = name ? 'Узел «' + name + '»' : 'Новый технологический узел';
     byId('applyNode').textContent = name ? 'Применить' : 'Создать узел';
     byId('nodeActionLabel').hidden = !name;
@@ -598,11 +601,38 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
   const options = { current: () => state, initial: blank, notice, replace };
   const projectFiles = initProjectFiles({ ...options, project, remove: removeCurrent, persist });
   initTransfers({ ...options, getResult: () => result });
-  storageStatus(storageError);
-  activate(false);
+  const exportNode = initNodeFiles({ ...options, project, adapter, accept(next, name) {
+    state = next;
+    byId('librarySearch').value = '';
+    refresh();
+    persist(true, false);
+    const group = [...document.querySelectorAll('details[data-system]')].find(item => item.dataset.system === name);
+    if (group) {
+      group.open = true;
+      group.scrollIntoView({ block: 'nearest' });
+    }
+  } });
+  byId('quickExportNode').onclick = () => {
+    nodeDialog.close();
+    exportNode(sourceNode);
+  };
+  async function start() {
+    storageStatus(storageError);
+    // Только отсутствующая запись означает первый запуск. Ошибка чтения — отдельный случай.
+    if (loaded.state !== null) return activate(false);
+    try {
+      state = workspace(await createExampleProject(adapter));
+    } catch (error) {
+      activate(false);
+      notice('Учебный проект не загружен. ' + error.message, true);
+      return;
+    }
+    activate(true, false);
+  }
+
   function reportContext() {
     const { name, object } = project();
     return { projectName: name, object, comparison: comparison.messages };
   }
-  return { recalculate, choose, complete, reportContext };
+  return { start, recalculate, choose, complete, reportContext };
 }

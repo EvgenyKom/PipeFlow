@@ -46,7 +46,7 @@ test('выход за скорость остаётся в отчёте и ка�
 });
 
 test.each([
-  ['145', 'custom', 'info'], ['90', 'custom', 'warning'], ['145', 'freshHigh', 'warning'],
+  ['145', 'custom', 'ok'], ['90', 'custom', 'warning'], ['145', 'freshHigh', 'warning'],
 ])('ведомость при %s °C и назначении %s сохраняет приоритет замечаний', async (temp, purpose, level) => {
   const values = { ...base, temp, purpose, catalog: 'ckti-a2-2-200' };
   const result = await calculate(values);
@@ -54,8 +54,9 @@ test.each([
   const row = await scheduleRow(line, localApiAdapter);
   expect(row.level).toBe(level);
   expect(needsReview(level)).toBe(level === 'warning');
-  expect(row.cells[9]).toContain('747');
-  expect(reportCsv(createReport(result, values))).toContain('747');
+  expect(result.warnings.map(item => item.code)).toContain('CKTI_747_AVAILABLE');
+  expect(row.cells.at(-1)).not.toContain('747');
+  expect(reportCsv(createReport(result, values))).not.toContain('СТО 747');
   if (purpose === 'freshHigh') expect(formNotices(result).join()).toContain('среда — вода');
 });
 

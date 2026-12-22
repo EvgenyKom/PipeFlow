@@ -1,0 +1,33 @@
+{
+  "name": "Примерная ТЭЦ",
+  "comment": "Учебный проект · Условные данные",
+  "nodes": [
+    {
+      "name": "Сетевая вода",
+      "catalog": "sto-747-all",
+      "lines": [
+        { "name": "Обратная вода к сетевым насосам", "purpose": "netSuction", "temperatureC": 70, "pressureGaugeMPa": 0.35, "flowTH": 2800 },
+        { "name": "Напор сетевых насосов", "purpose": "netPressure", "temperatureC": 70, "pressureGaugeMPa": 1.4, "flowTH": 2800 },
+        { "name": "Подача в тепловую сеть", "purpose": "netPressure", "temperatureC": 130, "pressureGaugeMPa": 1.2, "flowTH": 2800 }
+      ]
+    },
+    {
+      "name": "Острый пар",
+      "catalog": "ckti-auto",
+      "lines": [
+        { "name": "Главный паропровод от котла", "purpose": "freshHigh", "temperatureC": 545, "pressureGaugeMPa": 13.3, "flowTH": 480 },
+        { "name": "Подвод пара к турбине", "purpose": "freshHigh", "temperatureC": 540, "pressureGaugeMPa": 12.7, "flowTH": 455 },
+        { "name": "Отвод пара к РОУ", "purpose": "freshHigh", "temperatureC": 542, "pressureGaugeMPa": 13, "flowTH": 25 }
+      ]
+    },
+    {
+      "name": "Охлаждающая вода",
+      "catalog": "sto-747-all",
+      "lines": [
+        { "name": "Подвод воды к конденсатору", "purpose": "waterAux", "temperatureC": 20, "pressureGaugeMPa": 0.32, "flowTH": 15800 },
+        { "name": "Возврат воды на градирню", "purpose": "waterAux", "temperatureC": 31, "pressureGaugeMPa": 0.14, "flowTH": 15800 },
+        { "name": "Подвод воды к маслоохладителям", "purpose": "waterAux", "temperatureC": 20, "pressureGaugeMPa": 0.32, "flowTH": 300 }
+      ]
+    }
+  ]
+}

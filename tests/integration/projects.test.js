@@ -283,7 +283,7 @@ test.each([
 });
 
 test('отказ для недопустимого JSON и превышения размера в байтах UTF-8', () => {
-  expect(() => decodeFile('{')).toThrow(/JSON/);
+  expect(() => decodeFile('{')).toThrow(/прочитать файл/);
   expect(() => decodeFile('я'.repeat(maxBytes / 2 + 1))).toThrow(/байт/);
 });
 
@@ -504,7 +504,7 @@ test.each(['rename', 'copy', 'move', 'delete'])('узел с линией и ч�
     const { cells: row } = await scheduleRow((action === 'move' ? second : first).pipelines.at(-1), localApiAdapter);
     expect(row[0]).toBe('B');
     expect(row[3]).toBe(1300);
-    expect(row[6]).toBe('426 × 9');
+    expect(row[5]).toBe('426 × 9');
   }
 });
 
@@ -527,8 +527,8 @@ test('ведомость сортирует давление в Па и сохр
       return scheduleRow(copy, localApiAdapter);
     }));
   rows.sort((a, b) => compareRows(a, b, 4, 1));
-  expect(rows.map(r => r.cells.slice(4, 6))).toEqual([
-    [4, 'кгс/см²'], [5, 'бар'], [0.8, 'МПа'], [1, 'МПа'], ['Ошибка', 'бар'],
+  expect(rows.map(r => [r.cells[4], r.pressureUnit])).toEqual([
+    [4, 'kgf'], [5, 'bar'], [0.8, 'mpa'], [1, 'mpa'], ['Ошибка', 'bar'],
   ]);
   rows.sort((a, b) => compareRows(a, b, 4, -1));
   expect(rows.map(r => r.pressurePa)).toEqual([1000000, 800000, 500000, 392266, null]);
@@ -546,9 +546,9 @@ test('общая единица ведомости не изменяет пар�
   const raw = await Promise.all(lines.map(line => scheduleRow(line, localApiAdapter)));
   for (const [unit, first] of [['mpa', 0.392266], ['bar', 3.92266], ['kgf', 4]]) {
     const rows = raw.map(row => displayScheduleRow(row, unit));
-    expect(rows[0].cells).toHaveLength(9);
+    expect(rows[0].cells).toHaveLength(11);
     expect(rows[0].cells[4]).toBe(first);
-    expect(rows[0].cells[5]).toBe(raw[0].cells[6]);
+    expect(rows[0].cells[5]).toBe(raw[0].cells[5]);
     rows.sort((a, b) => compareRows(a, b, 4, 1));
     expect(rows.map(row => row.pressurePa)).toEqual([-10000, 392266, 500000, 800000, null]);
     expect(rows.at(-1).cells[4]).toBe('Ошибка');
@@ -588,8 +588,8 @@ test('ведомость показывает пересчитанную ско�
   const before = structuredClone(line);
   const { cells } = await scheduleRow(line, localApiAdapter);
   expect(cells[7]).toBe(actual);
-  expect(cells[8]).toBe('Вручную');
-  expect(cells[9]).toContain('Расхождение с сохранённой сводкой — скорость');
+  expect(cells[9]).toBe('Вручную');
+  expect(cells.at(-1)).toContain('Расхождение с сохранённой сводкой — скорость');
   expect(line).toEqual(before);
 });
 
@@ -599,6 +599,6 @@ test.each([['', 'Ошибка пересчёта'], ['-1', 'Ошибка пер�
     Object.assign(line.calculation.values, { pressure, unit: 'mpa' });
     line.summary.warnings.push('STO_OVERRIDE');
     const { cells } = await scheduleRow(line, localApiAdapter);
-    expect(cells.slice(6, 9)).toEqual(['—', '—', '—']);
-    expect(cells[9]).toContain(message);
+    expect(cells.slice(5, 10)).toEqual(['—', '—', '—', 'СТО 747', '—']);
+    expect(cells.at(-1)).toContain(message);
   });

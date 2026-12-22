@@ -8,13 +8,19 @@
 #draftState { color: var(--ink); font-weight: 600; }
 #draftState:empty { display: none; }
 #draftState::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; background: #f28a20; border-radius: 50%; }
-:is(#projectDialog, #nodeDialog) { border: 1px solid var(--line); width: min(94%, 480px); padding: 0; border-radius: 14px; color: var(--ink); }
-:is(#projectDialog, #nodeDialog)::backdrop { background: #102c4673; }
-:is(#projectDialog, #nodeDialog) .tools { justify-content: end; }
+:is(#projectDialog, #nodeDialog, #nodeTransferDialog) { border: 1px solid var(--line); width: min(94%, 480px); padding: 0; border-radius: 14px; color: var(--ink); }
+:is(#projectDialog, #nodeDialog, #nodeTransferDialog)::backdrop { background: #102c4673; }
+:is(#projectDialog, #nodeDialog, #nodeTransferDialog) .tools { justify-content: end; }
+
+#quickExportNode { margin-right: auto; }
+#nodeTransferDialog { width: min(94%, 540px); overflow-wrap: anywhere; }
+#nodeTransferInfo { color: var(--muted); }
+#nodeReviewList { max-height: 32vh; overflow-y: auto; padding-left: 20px; margin-bottom: 0; }
+#nodeReviewList li + li { margin-top: 6px; }
 
 .project-atmosphere { padding: 12px; border-radius: 8px; background: var(--soft); }
 .project-atmosphere .lock { margin: 8px 0 0; }
 .project-atmosphere input[type=checkbox] { flex: none; }
 #atmAdvice:not(:empty) { margin-top: 8px; font-size: 13px; color: var(--muted); }
-#projectError { color: #a42e1d; overflow-wrap: anywhere; }
-.dark #projectError { color: #ffb79b; }
+:is(#projectError, #nodeTransferError) { color: #a42e1d; overflow-wrap: anywhere; }
+.dark :is(#projectError, #nodeTransferError) { color: #ffb79b; }

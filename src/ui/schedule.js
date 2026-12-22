@@ -1,4 +1,4 @@
-import { ckti, cktiAuto, cktiRevision, isCkti } from '../data/ckti.js';
+import { ckti, cktiAuto, cktiRevision, isCkti, regimeById } from '../data/ckti.js';
 import { regimeLabel } from '../reports/ckti.js';
 import { pressureFromPa, pressureToPa } from '../units/pressure.js';
 import { parseNumber } from '../projects/fields.js';
@@ -7,14 +7,16 @@ import { scheduleUnit, scheduleUnits, snapshot } from '../projects/workspace.js'
 import { prepareRequest } from './form.js';
 import { describe } from './diagnostics.js';
 import { displayGauge } from '../reports/pressures.js';
-import { pressureUnits, warningMessages } from '../reports/labels.js';
-import { noticeLevel, needsReview } from '../reports/noticeLevels.js';
+import { pressureUnits } from '../reports/labels.js';
+import { reportNotices, needsReview } from '../reports/noticeLevels.js';
 import { rowsCsv } from '../io/csv.js';
 import { downloadText } from './download.js';
 import { number } from './format.js';
 
 const byId = id => document.getElementById(id);
-const headers = ['Узел', 'Линия', 'T, °C', 'G, т/ч', 'P изб.', 'D × s, мм', 'V, м/с', 'Выбор', 'Замечания и сведения'];
+const headers = ['Узел', 'Линия', 'T, °C', 'G, т/ч', 'P изб.', 'D × s, мм', 'Сталь', 'V, м/с', 'Сортамент', 'Выбор', 'Замечания и сведения'];
+const status = { ok: 'Подобрано', warning: 'Проверить', blocked: 'Подбор недоступен', info: 'Сведения' };
+const catalogColumn = headers.indexOf('Сортамент');
 
 export async function scheduleRow(line, adapter) {
   const { values, manualPipeId } = line.calculation;
@@ -36,10 +38,9 @@ export async function scheduleRow(line, adapter) {
       const changes = differences(line, result);
       if (changes.length) issues.push('Расхождение с сохранённой сводкой — ' + changes.join(', ') + '.');
       const current = snapshot(result);
-      for (const code of current.warnings) {
-        const messages = noticeLevel(code) === 'info' ? information : issues;
-        messages.push(warningMessages[code] ?? code);
-      }
+      const notices = reportNotices(current.warnings);
+      issues.push(...notices.warnings);
+      information.push(...notices.information);
       // Прежнее подтверждение выхода за ограничения не переносится в ведомость.
       if (result.sto.blocked || result.sto.excludedIds.includes(saved.pipeId)
           || (result.sto.excludedIds.length && saved.warnings.includes('STO_OVERRIDE'))) {
@@ -54,17 +55,18 @@ export async function scheduleRow(line, adapter) {
   } catch {
     issues.push('Ошибка пересчёта. Откройте линию для проверки.');
   }
-  const cells = [v.pipeSystem || 'Без узла', v.name, summary?.temperatureC ?? '—', summary?.flowTH ?? '—',
-    Number.isFinite(pressure) ? pressure : 'Ошибка', pressureUnits[v.unit], summary?.pipeId?.replace('x', ' × ') ?? '—',
-    summary?.velocityMS ?? '—', mode, issues.join(' ')];
-  if (isCkti(values.catalog)) {
-    const how = values.catalog === cktiAuto ? 'авто' : 'вручную';
-    cells[8] = 'Размер — ' + mode.toLowerCase() + ' · ЦКТИ · ' + regimeLabel(summary?.ckti?.regimeId) + ' (' + how + ')'
-      + (summary?.ckti?.steel ? ' · ' + summary.ckti.steel : '');
-  }
   const level = !summary ? 'blocked' : issues.length ? 'warning' : information.length ? 'info' : 'ok';
-  if (information.length) cells[9] = [...issues, 'Сведения · ' + information.join(' ')].join(' ');
-  return { line, cells, pressurePa, level };
+  const remarks = [status[level], issues.join(' ')];
+  if (information.length) remarks.push((issues.length ? 'Сведения · ' : '') + information.join(' '));
+
+  const point = regimeById(summary?.ckti?.regimeId);
+  const catalog = isCkti(values.catalog) ? (point ? 'ЦКТИ ' + point.table : 'ЦКТИ') : 'СТО 747';
+  const catalogTitle = point ? regimeLabel(point.id) + ' · Выбор режима ' +
+    (values.catalog === cktiAuto ? 'автоматический' : 'вручную') : '';
+  const cells = [v.pipeSystem || 'Без узла', v.name, summary?.temperatureC ?? '—', summary?.flowTH ?? '—',
+    Number.isFinite(pressure) ? pressure : 'Ошибка', summary?.pipeId?.replace('x', ' × ') ?? '—',
+    summary?.ckti?.steel || '—', summary?.velocityMS ?? '—', catalog, mode, remarks.filter(Boolean).join(' · ')];
+  return { line, cells, pressurePa, pressureUnit: v.unit, level, catalogTitle };
 }
 
 export function compareRows(a, b, column, direction) {
@@ -77,9 +79,9 @@ export function compareRows(a, b, column, direction) {
 
 // Переводим из исходного давления в Па при каждом отображении, без цепочки округлений.
 export function displayScheduleRow(row, unit) {
-  const { cells, pressurePa } = row;
-  const pressure = pressurePa === null ? 'Ошибка' : pressureFromPa(pressurePa, unit);
-  return { ...row, cells: [...cells.slice(0, 4), pressure, ...cells.slice(6)] };
+  const cells = [...row.cells];
+  cells[4] = row.pressurePa === null ? 'Ошибка' : pressureFromPa(row.pressurePa, unit);
+  return { ...row, cells, pressureUnit: unit };
 }
 
 export function pressureHeading(unit) {
@@ -89,11 +91,7 @@ export function pressureHeading(unit) {
 export function scheduleCsv(project, rows) {
   const titles = [...headers];
   titles[4] = pressureHeading(scheduleUnit(project));
-  return rowsCsv([['Проект', ...titles], ...rows.map(({ line, cells }) => {
-    const row = [project.name, ...cells];
-    if (isCkti(line.calculation.values.catalog)) row[8] += ' · ' + ckti.standard + '. ' + cktiRevision;
-    return row;
-  })]);
+  return rowsCsv([['Проект', ...titles], ...rows.map(({ cells }) => [project.name, ...cells])]);
 }
 
 export function initSchedule(project, open, adapter, setUnit) {
@@ -120,7 +118,7 @@ export function initSchedule(project, open, adapter, setUnit) {
       + (rows.some(r => isCkti(r.line.calculation.values.catalog)) ? ' · ' + ckti.standard + '. ' + cktiRevision : '');
     byId('scheduleCsv').disabled = byId('schedulePrint').disabled = !rows.length;
     body.replaceChildren();
-    for (const { line, cells, level } of rows) {
+    for (const { line, cells, level, catalogTitle } of rows) {
       const row = body.insertRow();
       row.classList.toggle('issue', needsReview(level));
       row.dataset.level = level;
@@ -131,9 +129,9 @@ export function initSchedule(project, open, adapter, setUnit) {
           button.textContent = value || 'Без названия';
           button.onclick = () => { if (open(line)) dialog.close(); };
           cell.append(button);
-        } else if (i === 8) {
-          const status = { ok: 'Подобрано', warning: 'Проверить', blocked: 'Подбор недоступен', info: 'Сведения' };
-          cell.textContent = level === 'info' ? value : [status[level], value].filter(Boolean).join(' · ');
+        } else if (i === catalogColumn && catalogTitle) {
+          cell.textContent = value;
+          cell.title = catalogTitle;
         } else cell.textContent = typeof value === 'number' ? number(value, i === 4 ? 6 : 3, 0) : value || '—';
       });
     }
