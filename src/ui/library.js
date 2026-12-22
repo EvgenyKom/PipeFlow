@@ -138,7 +138,7 @@ function lineEntry(project, line, open, remove, duplicate) {
   copy.onclick = () => duplicate(line);
   const del = document.createElement('button');
   del.className = 'remove';
-  del.append(byId('deleteProject').querySelector('.icon').cloneNode(true));
+  del.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>';
   del.title = 'Удалить линию «' + values.name + '»';
   del.setAttribute('aria-label', 'Удалить линию ' + values.name);
   del.onclick = () => remove(line);

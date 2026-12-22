@@ -249,3 +249,11 @@
 #scheduleDialog th:nth-child(-n+2) button { margin:0 }
 #scheduleDialog tbody tr.issue td:last-child { color:#a34605 }
 .dark #scheduleDialog tbody tr.issue td:last-child { color:#ffc28d }
+.file-mark { font-style: normal; font-size: 15px; color: var(--muted); }
+.file-mark.saved { color: #16975c; }
+.file-mark.changed { color: #d98710; }
+.file-mark.error { color: #de4848; }
+#fileStatus { margin: 8px 0; color: var(--muted); overflow-wrap: anywhere; }
+#closeDialog { width: min(94%, 610px); color: var(--ink); background: var(--surface); padding: 20px; border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; }
+#closeDialog::backdrop { background: #102c4673; }
+#closeDialog .tools { margin-top: 16px; flex-wrap: wrap; }

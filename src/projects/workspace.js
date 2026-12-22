@@ -14,7 +14,7 @@ export const newId = () => crypto.randomUUID();
 
 export function newProject(name, draft) {
   return {
-    id: newId(), name, object: '', comment: '', updatedAt: timestamp(),
+    id: newId(), name, object: '', comment: '', createdAt: timestamp(), updatedAt: timestamp(),
     pipelines: [], activePipeId: null, draft: structuredClone(draft),
   };
 }

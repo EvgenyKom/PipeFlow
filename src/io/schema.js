@@ -133,7 +133,12 @@ function checkSummary(summary) {
 }
 
 function checkProject(project) {
-  shape(project, ['id', 'updatedAt', 'name', 'object', 'comment', 'activePipeId', 'draft', 'pipelines'], ['nodeNames', 'atmosphere', 'manualOrder', 'schedulePressureUnit']);
+  shape(project, ['id', 'updatedAt', 'name', 'object', 'comment', 'activePipeId', 'draft', 'pipelines'], ['nodeNames', 'atmosphere', 'manualOrder', 'schedulePressureUnit',
+    'author', 'createdAt', 'revision', 'appVersion']);
+  if (project.author !== undefined) text(project.author, 150);
+  if (project.createdAt !== undefined) text(project.createdAt, 80, true);
+  if (project.appVersion !== undefined) text(project.appVersion, 40, true);
+  if (project.revision !== undefined) requireValid(Number.isSafeInteger(project.revision) && project.revision >= 0);
   if (Object.hasOwn(project, 'schedulePressureUnit')) {
     requireValid(scheduleUnits.includes(project.schedulePressureUnit), 'Неизвестная единица давления в ведомости.');
   }

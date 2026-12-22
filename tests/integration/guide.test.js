@@ -25,5 +25,7 @@ test('поиск по пояснениям и раскрываемым сооб�
   expect(searchTopics('ПЕРЕГРЕВ 209,74')).toEqual([topics[5]]);
   expect(searchTopics('самотек заполнение')).toEqual([topics[7]]);
   expect(searchTopics('Б.5')).toContain(topics[4]);
+  expect(searchTopics('загрузка проекта')).toEqual([topics[10]]);
+  expect(searchTopics('сохранение проекта папку')).toEqual([topics[10]]);
   expect(searchTopics('абракадабра')).toEqual([]);
 });

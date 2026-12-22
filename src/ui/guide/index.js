@@ -56,12 +56,24 @@ function renderNotes(body, { image, crop, notes }) {
 const byId = id => document.getElementById(id);
 
 function renderGroups(groups = [], query) {
+  const byTitle = groups.some(([label]) => matches(label, query));
   byId('guideGroups').replaceChildren(...groups.map(([label, text]) => {
     const group = document.createElement('details');
     const summary = document.createElement('summary');
     summary.textContent = label;
-    group.append(summary, text);
-    group.open = Boolean(query.trim()) && matches(label + ' ' + text, query);
+    group.append(summary);
+    if (Array.isArray(text)) {
+      const steps = document.createElement('ol');
+      for (const step of text) {
+        const item = document.createElement('li');
+        item.textContent = step;
+        steps.append(item);
+      }
+      group.append(steps);
+    } else {
+      group.append(text);
+    }
+    group.open = Boolean(query.trim()) && matches(byTitle ? label : [label, text].flat().join(' '), query);
     return group;
   }));
 }

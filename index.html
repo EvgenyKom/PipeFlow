@@ -54,8 +54,8 @@
           <button id="editProject" title="Изменить проект" aria-label="Изменить проект">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg>
           </button>
-          <button id="deleteProject" class="remove" title="Удалить проект" aria-label="Удалить проект">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
+          <button id="closeProject" class="remove" title="Закрыть проект" aria-label="Закрыть проект">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg>
           </button>
         </div>
       </div>
@@ -64,6 +64,16 @@
   </aside>
   <main>
     <div id="transfers" hidden><p id="lastBackup">Перед переносом HTML скачайте все проекты.</p>
+      <h3>Проект · .pipeflow</h3>
+      <div class="tools">
+        <button id="fileNew">Новый проект</button>
+        <button id="fileOpen">Открыть проект…</button>
+        <button id="fileSave" class="primary">Сохранить проект</button>
+        <button id="fileAs">Сохранить как…</button>
+        <button id="fileClose">Закрыть проект</button>
+        <input id="projectInput" type="file" accept=".pipeflow,.json" hidden>
+      </div>
+      <p id="fileStatus" role="status"></p>
       <h3>Скачать JSON</h3>
       <div class="tools">
         <button id="save"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Текущий расчёт</button>
@@ -113,6 +123,15 @@
       </div>
     </form>
   </dialog>
+  <dialog id="closeDialog" class="panel" aria-labelledby="closeTitle">
+    <h3 id="closeTitle"></h3>
+    <p id="closeInfo"></p>
+    <div class="tools">
+      <button id="closeSave" class="primary">Сохранить и закрыть</button>
+      <button id="closeDiscard">Закрыть без сохранения</button>
+      <button id="closeCancel" autofocus>Отмена</button>
+    </div>
+  </dialog>
   <dialog id="projectDialog" aria-labelledby="dialogTitle">
     <form id="projectEditor">
       <h2 id="dialogTitle">Проект</h2>
@@ -125,6 +144,7 @@
           <label class="lock" hidden><input id="applyAtmosphere" type="checkbox">Применить давление проекта к линиям и черновику с другим давлением</label>
           <p id="atmAdvice"></p>
         </div>
+        <label>Автор проекта<input id="projectAuthor" maxlength="150"></label>
         <label>Комментарий<input id="projectComment" maxlength="500"></label>
         <p id="projectError" role="alert" hidden></p>
         <div class="tools">
@@ -352,7 +372,7 @@
   </dialog>
   <dialog id="referenceDialog" aria-labelledby="referenceTitle">
     <header>
-      <h2 id="referenceTitle">Справка PipeFlow 0.2.0</h2>
+      <h2 id="referenceTitle">Справка PipeFlow 0.3.0</h2>
       <button type="button" id="closeReference">Закрыть</button>
     </header>
     <nav aria-label="Разделы справки">
@@ -369,7 +389,7 @@
         <div id="cktiGroups"></div>
       </section>
       <section id="method">
-        <small>PipeFlow 0.2.0 · Формат проекта 1 · СТО 747 · правила и каталог 1.0.0 · ЦКТИ · правила 1.1.0, каталог по изм. № 4 (версия 1) · IF97 1.0.0 · Методика legacy-2.7</small>
+        <small>PipeFlow 0.3.0 · Формат проекта 1 · СТО 747 · правила и каталог 1.0.0 · ЦКТИ · правила 1.1.0, каталог по изм. № 4 (версия 1) · IF97 1.0.0 · Методика legacy-2.7</small>
         <h3>Как подбирается труба</h3>
         <p>Расчёт относится к одному установившемуся режиму чистой воды или пара в полностью заполненном круглом сечении. Плотность принимается постоянной при сравнении размеров.</p>
         <p class="equations"><span>d = D − 2s</span><span>A = πd² / 4</span><span>Q = ṁν</span><span>w = Q / A</span></p>

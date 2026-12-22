@@ -61,7 +61,7 @@ export function initTransfers({ current, getResult, initial, replace, notice }) 
         question = 'Заменить текущий черновик расчётом из файла? Сохранённые линии останутся в проекте.';
       }
       if (!confirm(question)) return;
-      replace(next);
+      replace(next, replaceAll);
       notice('Файл открыт. Сверьте пересчёт и прежний выбор перед сохранением.');
     } catch (error) {
       notice('Файл не открыт. ' + (error instanceof TypeError ? 'Проверьте структуру и кодировку UTF-8.' : error.message), true);

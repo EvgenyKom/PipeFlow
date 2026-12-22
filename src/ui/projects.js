@@ -14,6 +14,7 @@ import { localWorkspace } from '../storage/localWorkspace.js';
 import { maxFieldLength, oversizedFields } from '../projects/fields.js';
 import { encode } from '../io/files.js';
 import { compareSaved, renderLibrary } from './library.js';
+import { initProjectFiles } from './projectFiles.js';
 import { initTransfers } from './transfers.js';
 
 const byId = id => document.getElementById(id);
@@ -66,6 +67,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       return;
     }
     storageStatus(store.save(state));
+    projectFiles.paint();
     if (!storageError && ++changesSinceBackup === 25) {
       byId('backupNow').hidden = false;
       notice('Пора обновить резервную копию. Скачайте все проекты через «Файлы».');
@@ -296,6 +298,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
         tree.append(button);
       }
     }
+    projectFiles.paint();
     byId('projectDescription').textContent = [project().object, project().comment].filter(Boolean).join(' · ');
     list();
   }
@@ -476,6 +479,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     byId('dialogTitle').textContent = create ? 'Новый проект' : 'Изменить проект';
     byId('projectName').value = create ? '' : project().name;
     byId('projectObject').value = create ? '' : project().object;
+    byId('projectAuthor').value = create ? '' : project().author ?? '';
     byId('projectComment').value = create ? '' : project().comment;
     const setting = create ? { value: initial.values.atm, locked: true } : projectAtmosphere(project());
     customAtm = atm.value = convertPressureInput(setting.value, 'kpa', 'mpa');
@@ -535,7 +539,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       } else {
         item = { ...current, atmosphere: setting };
       }
-      Object.assign(item, { name, object: byId('projectObject').value, comment: byId('projectComment').value });
+      Object.assign(item, { name, author: byId('projectAuthor').value.trim(), object: byId('projectObject').value, comment: byId('projectComment').value });
       const projects = creating ? [...state.projects, item] : state.projects.map(p => p === current ? item : p);
       const next = { ...state, projects, activeProjectId: item.id };
       encode(next);
@@ -552,13 +556,12 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       submit.disabled = false;
     }
   };
-  byId('deleteProject').onclick = () => {
-    if (!confirm('Удалить проект «' + project().name + '» вместе со всеми линиями и черновиком?')) return;
+  function removeCurrent() {
     state.projects = state.projects.filter(item => item.id !== state.activeProjectId);
     if (!state.projects.length) state.projects.push(newProject('Первый проект', blank));
     state.activeProjectId = state.projects[0].id;
-    activate();
-  };
+    activate(true, false);
+  }
 
   initTreeDrag(byId('projectTree'), () => state, (source, target, copy) => {
     try {
@@ -587,13 +590,14 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     target.hidden = !target.hidden;
     files.setAttribute('aria-expanded', String(!target.hidden));
   };
-  initTransfers({
-    current: () => state, getResult: () => result, initial: blank, notice,
-    replace(next) {
-      state = next;
-      activate(true, false);
-    },
-  });
+  function replace(next, restore = false) {
+    if (restore) projectFiles.reset();
+    state = next;
+    activate(true, false);
+  }
+  const options = { current: () => state, initial: blank, notice, replace };
+  const projectFiles = initProjectFiles({ ...options, project, remove: removeCurrent, persist });
+  initTransfers({ ...options, getResult: () => result });
   storageStatus(storageError);
   activate(false);
   function reportContext() {
