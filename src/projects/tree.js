@@ -36,6 +36,12 @@ function findProject(state, id) {
   return project;
 }
 
+// Для строк без узла разрешена только перестановка внутри своей группы.
+export function validLineTarget(source, target, currentNode) {
+  return source.project === target.project && target.kind !== 'project'
+    && Boolean(target.node || (!currentNode && target.line));
+}
+
 // Возвращаем предложение целиком. До подтверждения и проверки JSON исходные данные не меняются.
 export function arrangeTree(state, source, target, copy = false) {
   const next = structuredClone(state);
@@ -67,11 +73,14 @@ export function arrangeTree(state, source, target, copy = false) {
   if (node ? !source.node || !projectNodes(from).includes(source.node) : lines.length !== 1) {
     throw new Error('Элемент дерева не найден.');
   }
+  if (!node && !validLineTarget(source, target, system(lines[0]))) {
+    throw new Error('Выберите технологический узел в том же проекте.');
+  }
   if ((cross || copy) && to.pipelines.length + lines.length > maxLines) {
     throw new Error('В проекте допускается до 1000 линий.');
   }
   if (cross) {
-    questions.push((copy ? 'Скопировать' : 'Перенести') + (node ? ' узел «' + source.node : ' линию «' + lines[0].calculation.values.name)
+    questions.push((copy ? 'Скопировать' : 'Перенести') + ' узел «' + source.node
       + '» в проект «' + to.name + '»? Исходные давления сохранятся.');
   }
   if (node && !from.manualOrder) {
@@ -90,6 +99,9 @@ export function arrangeTree(state, source, target, copy = false) {
       insert(to.nodeNames, name, target.node || null, target.after);
     }
     if (!cross && !copy) return { next, questions };
+    if (!copy && from.draft.values.pipeSystem.trim() === source.node) {
+      from.draft.values.pipeSystem = '';
+    }
     if (!copy && from.nodeNames) from.nodeNames = from.nodeNames.filter(n => n !== source.node);
   } else if (name && !to.nodeNames.includes(name)) {
     throw new Error('Целевой узел не найден.');
@@ -110,7 +122,7 @@ export function arrangeTree(state, source, target, copy = false) {
     }
     if (!copy && from.activePipeId === line.id) {
       if (cross) {
-        if (!sameInput(from.draft, line.calculation)) {
+        if (!sameInput(findProject(state, source.project).draft, line.calculation)) {
           questions.push('Перенесётся сохранённая линия. Правки останутся в исходном проекте как отдельный черновик.');
         }
         from.activePipeId = null;
@@ -131,4 +143,22 @@ export function arrangeTree(state, source, target, copy = false) {
       : 'Совпадений названий линий — ' + duplicates.length + '. Оставить все линии?');
   }
   return { next, questions };
+}
+
+export function renamePipeline(state, id, name) {
+  const next = structuredClone(state);
+  const project = findProject(next, next.activeProjectId);
+  const line = project.pipelines.find(item => item.id === id);
+  if (!line) throw new Error('Трубопровод не найден.');
+  if (project.pipelines.some(item => item !== line && system(item) === system(line)
+    && item.calculation.values.name.trim() === name)) throw new Error('В узле уже есть такой трубопровод.');
+  if (project.activePipeId === id) {
+    if (project.draft.values.name !== line.calculation.values.name) {
+      throw new Error('Имя уже изменено в карточке. Сохраните или отмените правки.');
+    }
+    project.draft.values.name = name;
+  }
+  line.calculation.values.name = name;
+  line.updatedAt = new Date().toISOString();
+  return next;
 }

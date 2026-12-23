@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { changeNode } from '../../src/projects/nodes.js';
-import { arrangeTree } from '../../src/projects/tree.js';
+import { arrangeTree, renamePipeline } from '../../src/projects/tree.js';
 import { newProject, workspace, saveLine, activeLine, projectNodes } from '../../src/projects/workspace.js';
 import { nodeDocument, planNodeImport, prepareNodeImport } from '../../src/io/nodeFile.js';
 import { decodeFile, decodeWorkspace, encode, exportDocument, prepareImport } from '../../src/io/files.js';
@@ -155,16 +155,25 @@ test('смена узла сохраняет правки в форме и ко�
   expect(names(copy)).toEqual(['А', 'Б', 'В', 'А (копия)']);
 });
 
-test('перенос между проектами защищает черновики, давления и совпадающие записи', async () => {
-  const { state, a, b, line, other } = await example();
+test('трубопровод нельзя перетащить в другой проект, на проект или в группу без узла', async () => {
+  const { state, line, node, other } = await example();
+  const before = structuredClone(state);
+  for (const target of [other, { ...other, node: 'Узел' }, { ...other, project: line.project }, { ...node, node: '' }]) {
+    for (const copy of [false, true]) expect(() => arrangeTree(state, line, target, copy)).toThrow('том же проекте');
+  }
+  expect(state).toEqual(before);
+});
+
+test('перенос узла между проектами защищает черновики, давления и совпадающие записи', async () => {
+  const { state, a, b, node, other } = await example();
   a.draft.values.flow = '777';
   b.pipelines.push(structuredClone(activeLine(a)));
   const before = structuredClone(state);
-  const { next, questions } = arrangeTree(state, line, { ...other, node: 'Узел' });
+  const { next, questions } = arrangeTree(state, node, other);
   expect(questions.join(' ')).toMatch(/Перенести.*черновик.*Оставить обе/);
   const [from, to] = decodeWorkspace(encode(next)).projects;
   expect(from.activePipeId).toBeNull();
-  expect(from.draft).toEqual(a.draft);
+  expect(from.draft).toEqual({ ...a.draft, values: { ...a.draft.values, pipeSystem: '' } });
   expect(to.draft).toEqual(b.draft);
   expect(to.pipelines[1].id).not.toBe(a.activePipeId);
   expect(to.pipelines[1].calculation).toEqual(activeLine(a).calculation);
@@ -176,6 +185,7 @@ test('одноимённые узлы объединяются с подтвер
   const { next, questions } = arrangeTree(state, node, other);
   expect(questions.join(' ')).toContain('Объединить');
   expect(projectNodes(next.projects[0])).not.toContain('Узел');
+  expect(next.projects[0].draft.values.pipeSystem).toBe('');
   expect(names(next.projects[1])).toEqual(['А', 'Б', 'В']);
   const copy = arrangeTree(state, node, node, true).next.projects[0];
   expect(copy.pipelines).toHaveLength(6);
@@ -184,9 +194,22 @@ test('одноимённые узлы объединяются с подтвер
 });
 
 test('перенос пустого узла и проверка ограничения числа линий', async () => {
-  const { state, b, node, other, line } = await example();
+  const { state, b, node, other } = await example();
   const { next } = arrangeTree(state, { ...node, node: 'Я' }, other);
   expect(projectNodes(next.projects[1])).toEqual(['Узел', 'Я']);
   b.pipelines = Array(1000).fill(state.projects[0].pipelines[0]);
-  expect(() => arrangeTree(state, line, other)).toThrow('1000');
+  expect(() => arrangeTree(state, node, other)).toThrow('1000');
+});
+
+test('переименование в дереве сохраняет правки в карточке и исходную сводку', async () => {
+  const { state, a } = await example();
+  a.draft.values.flow = '777';
+  const renamed = decodeWorkspace(encode(renamePipeline(state, a.activePipeId, 'Насос'))).projects[0];
+  expect(renamed.draft.values).toMatchObject({ name: 'Насос', flow: '777' });
+  expect(activeLine(renamed).calculation.values).toMatchObject({ name: 'Насос', flow: '1300' });
+  expect(activeLine(renamed).summary).toEqual(activeLine(a).summary);
+  expect(activeLine(a).calculation.values.name).toBe('А');
+  expect(() => renamePipeline(state, a.activePipeId, 'Б')).toThrow(/уже есть/);
+  a.draft.values.name = 'Другое название';
+  expect(() => renamePipeline(state, a.activePipeId, 'Насос')).toThrow(/карточке/);
 });

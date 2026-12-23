@@ -103,7 +103,7 @@ function update(event) {
   projects.recalculate();
 }
 byId('stoOverride').onchange = () => projects.recalculate();
-for (const id of ['name', 'pipeSystem']) byId(id).addEventListener('input', update);
+byId('name').addEventListener('input', update);
 form.addEventListener('input', event => {
   if (event.target.type === 'text') update(event);
 });
@@ -135,15 +135,15 @@ byId('steelFilter').onchange = () => renderTable(result);
 byId('diameterFilter').addEventListener('input', () => renderTable(result));
 
 function closeMenus(except) {
-  for (const menu of document.querySelectorAll('.tool-menu[open], .line-actions[open]')) {
+  for (const menu of document.querySelectorAll('.tool-menu[open]')) {
     if (menu !== except) menu.open = false;
   }
 }
 document.addEventListener('click', event => {
-  closeMenus(event.target.closest('button') ? null : event.target.closest('.tool-menu, .line-actions'));
+  closeMenus(event.target.closest('button') ? null : event.target.closest('.tool-menu'));
 });
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
-  document.querySelector('.tool-menu[open] summary, .line-actions[open] summary')?.focus();
+  document.querySelector('.tool-menu[open] summary')?.focus();
   closeMenus();
 });

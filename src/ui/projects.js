@@ -1,5 +1,6 @@
 import { isCkti } from '../data/ckti.js';
-import { arrangeTree } from '../projects/tree.js';
+import { editTreeName, showTreeMenu } from './treeMenu.js';
+import { arrangeTree, copyName, renamePipeline } from '../projects/tree.js';
 import { initTreeDrag } from './treeDrag.js';
 import { changeNode } from '../projects/nodes.js';
 import { initSchedule } from './schedule.js';
@@ -66,16 +67,10 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
   let timer;
   let pending = false;
   let storageError = loaded.error ?? '';
-  let changesSinceBackup = 0;
-  byId('exportLibrary').addEventListener('exported', () => {
-    changesSinceBackup = 0;
-    byId('backupNow').hidden = !storageError;
-  });
-
-  function storageStatus(error, advice = 'Скачайте резервную копию до закрытия страницы.') {
+  function storageStatus(error, advice = 'Сохраните расчёт в файл до закрытия страницы.') {
     storageError = error;
     byId('browserState').textContent = error ? 'Только в памяти' : 'Сохранено в браузере';
-    byId('backupNow').hidden = !error && changesSinceBackup < 25;
+    byId('backupNow').hidden = !error;
     message('storageWarning', error && error + ' Изменения только в памяти. ' + advice);
   }
   function flush() {
@@ -90,10 +85,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     }
     storageStatus(store.save(state));
     projectFiles.paint();
-    if (!storageError && ++changesSinceBackup === 25) {
-      byId('backupNow').hidden = false;
-      notice('Пора обновить резервную копию. Откройте «Файлы» → «Сохранить все данные и проекты».');
-    }
+
   }
   function persist(immediate = false, touch = true) {
     if (touch) project().updatedAt = new Date().toISOString();
@@ -246,14 +238,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       }
       activate();
       notice('Копия линии добавлена в реестр проекта.');
-    }, startLine, name => {
-      if (current.pipelines.some(line => line.calculation.values.pipeSystem.trim() === name)) return;
-      if (!confirm('Удалить пустой узел «' + name + '»?')) return;
-      current.nodeNames = current.nodeNames.filter(item => item !== name);
-      if (!current.nodeNames.length) delete current.nodeNames;
-      persist(true);
-      refresh();
-    }, manageNode);
+    }, startLine, manageNode, manageLine);
     byId('showActive').hidden = !current.activePipeId || !!byId('libraryList').querySelector('.active');
   }
 
@@ -278,13 +263,16 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     project().schedulePressureUnit = unit;
     persist(true);
   });
-  byId('backupNow').onclick = () => byId('exportLibrary').click();
+  byId('backupNow').onclick = () => byId('fileAs').click();
 
   const actions = byId('projectActions');
 
   function refresh() {
     setProject(project());
     byId('currentProject').textContent = project().name;
+    const node = project().draft.values.pipeSystem;
+    byId('pipeSystem').value = node;
+    byId('currentNode').textContent = node.trim() || 'Без узла';
     const tree = byId('projectTree');
     const branch = byId('branch');
     tree.replaceChildren();
@@ -320,7 +308,22 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
         heading.append(button, actions);
         tree.append(heading, branch);
       } else {
-        tree.append(button);
+        const heading = document.createElement('div');
+        heading.className = 'project-heading inactive';
+        const controls = document.createElement('div');
+        controls.className = 'project-actions';
+        for (const id of ['manageProject', 'newNode']) {
+          const control = actions.querySelector('#' + id).cloneNode(true);
+          control.removeAttribute('id');
+          control.removeAttribute('aria-expanded');
+          control.onclick = () => {
+            button.click();
+            byId(id).click();
+          };
+          controls.append(control);
+        }
+        heading.append(button, controls);
+        tree.append(heading);
       }
     }
     projectFiles.paint();
@@ -363,28 +366,95 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
   }
   byId('newPipe').onclick = () => startLine(project().draft.values.pipeSystem.trim());
 
+  function applyTreeChange(next) {
+    encode(next);
+    state = next;
+    byId('librarySearch').value = '';
+    byId('name').value = project().draft.values.name;
+    persist(true);
+    refresh();
+    recalculate();
+  }
+
+  function renameNode(name) {
+    const group = [...byId('libraryList').querySelectorAll('[data-system]')]
+      .find(item => item.dataset.system === name);
+    editTreeName(group.parentElement, name, value => {
+      if (projectNodes(project()).includes(value)) throw new Error('В проекте уже есть такой узел.');
+      applyTreeChange(changeNode(state, name, value, 'rename', project().id));
+    });
+  }
+
+  function manageNode(name, anchor) {
+    const current = project();
+    showTreeMenu(anchor, {
+      moveLabel: 'Переместить в проект',
+      destinations: state.projects.filter(item => item !== current),
+      move: dest => transfer({ kind: 'node', project: current.id, node: name }, { kind: 'project', project: dest.id }, false),
+      rename: () => renameNode(name),
+      copy() {
+        const value = copyName(name, projectNodes(current));
+        try {
+          applyTreeChange(changeNode(state, name, value, 'copy', current.id));
+          renameNode(value);
+        } catch (error) { notice(error.message, true); }
+      },
+      remove() {
+        const count = current.pipelines.filter(line => line.calculation.values.pipeSystem.trim() === name).length;
+        if (!confirm('Удалить узел «' + name + '»? Будет удалено трубопроводов — ' + count + '.')) return;
+        try {
+          applyTreeChange(changeNode(state, name, '', 'delete', current.id));
+        } catch (error) { notice(error.message, true); }
+      },
+    });
+  }
+
+  function manageLine(line, anchor, copy, remove) {
+    showTreeMenu(anchor, {
+      moveLabel: 'Переместить в узел',
+      destinations: projectNodes(project()).filter(name => name !== line.calculation.values.pipeSystem.trim())
+        .map(name => ({ name })),
+      move: dest => transfer({ kind: 'line', project: project().id, line: line.id },
+        { kind: 'node', project: project().id, node: dest.name }, false),
+      copy, remove,
+      rename() {
+        editTreeName(anchor.closest('article'), line.calculation.values.name, name => {
+          const next = renamePipeline(state, line.id, name);
+          applyTreeChange(next);
+        });
+      },
+    });
+  }
+
+  function renameProject() {
+    editTreeName(actions.parentElement, project().name, name => {
+      if (state.projects.some(item => item.name === name)) throw new Error('Такой проект уже есть.');
+      const next = structuredClone(state);
+      activeProject(next).name = name;
+      applyTreeChange(next);
+    });
+  }
+
+  byId('manageProject').onclick = event => {
+    const source = { kind: 'project', project: project().id };
+    showTreeMenu(event.currentTarget, {
+      rename: renameProject,
+      properties: () => edit(false),
+      copy() {
+        const index = state.projects.indexOf(project());
+        if (!transfer(source, { ...source, after: true }, true)) return;
+        state.activeProjectId = state.projects[index + 1].id;
+        activate(true, false);
+        renameProject();
+      },
+      remove: () => projectFiles.removeProject(),
+    });
+  };
+
   const nodeDialog = byId('nodeDialog');
   const nodeName = byId('nodeName');
-  let sourceNode;
-  const action = byId('nodeAction');
-  const target = byId('nodeTarget');
-  action.onchange = () => {
-    byId('nodeTargetLabel').hidden = action.value !== 'move';
-    nodeName.disabled = action.value === 'delete';
-    nodeName.setCustomValidity('');
-    nodeName.value = sourceNode + (action.value === 'copy' ? ' (копия)' : '');
-  };
-  byId('newNode').onclick = () => manageNode('');
-  function manageNode(name) {
-    sourceNode = name;
-    byId('quickExportNode').hidden = !name;
-    byId('nodeTitle').textContent = name ? 'Узел «' + name + '»' : 'Новый технологический узел';
-    byId('applyNode').textContent = name ? 'Применить' : 'Создать узел';
-    byId('nodeActionLabel').hidden = !name;
-    target.replaceChildren(...state.projects.filter(p => p !== project()).map(p => new Option(p.name, p.id)));
-    action.querySelector('[value=move]').disabled = !target.options.length;
-    action.value = 'rename';
-    action.onchange();
+  byId('newNode').onclick = () => {
+    nodeName.value = '';
     nodeName.setCustomValidity('');
     nodeDialog.showModal();
   };
@@ -394,28 +464,6 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     event.preventDefault();
     const name = nodeName.value.trim();
     const current = project();
-    if (sourceNode) {
-      const dest = action.value === 'move' ? state.projects.find(p => p.id === target.value) : current;
-      const count = current.pipelines.filter(l => l.calculation.values.pipeSystem.trim() === sourceNode).length;
-      const merge = action.value !== 'delete' && projectNodes(dest).includes(name);
-      if (!name || (name === sourceNode && dest === current && action.value !== 'delete')) {
-        nodeName.setCustomValidity('Введите новое название узла.');
-        nodeName.reportValidity();
-        return;
-      }
-      const question = action.selectedOptions[0].textContent + ' «' + sourceNode + '»? Линий — ' + count
-        + (merge ? '. Объединить с узлом «' + name + '»?' : '')
-        + (dest !== current ? '. Проект «' + dest.name + '». Исходные давления линий сохранятся.' : '');
-      if (!confirm(question)) return;
-      try {
-        const next = changeNode(state, sourceNode, name, action.value, dest.id);
-        encode(next);
-        state = next;
-        nodeDialog.close();
-        activate();
-      } catch (error) { alert(error.message); }
-      return;
-    }
     if (!name || projectNodes(current).includes(name)) {
       nodeName.setCustomValidity(name ? 'В проекте уже есть такой узел.' : 'Введите название узла.');
       nodeName.reportValidity();
@@ -521,7 +569,6 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     dialog.showModal();
   }
   byId('newProject').onclick = () => edit(true);
-  byId('editProject').onclick = () => edit(false);
   byId('cancelProject').onclick = () => dialog.close();
   byId('projectEditor').onsubmit = async event => {
     event.preventDefault();
@@ -589,42 +636,36 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     activate(true, false);
   }
 
-  initTreeDrag(byId('projectTree'), () => state, (source, target, copy) => {
+  initTreeDrag(byId('projectTree'), () => state, transfer);
+  function transfer(source, target, copy) {
     try {
       const { next, questions } = arrangeTree(state, source, target, copy);
       encode(next);
       if (questions.length && !confirm(questions.join('\n'))) return;
       const collapsed = byId('branch').hidden;
       state = next;
-      form.elements.namedItem('pipeSystem').value = project().draft.values.pipeSystem;
       refresh();
       if (collapsed) {
         byId('branch').hidden = true;
         byId('projectTree').querySelector('[aria-current]').setAttribute('aria-expanded', 'false');
       }
-      showDraft(result);
+      recalculate();
       persist(true, false);
       notice(copy ? 'Копия добавлена.' : 'Положение в дереве изменено.');
+      return true;
     } catch (error) {
       notice(error.message, true);
     }
-  });
+  }
 
-  const files = byId('files');
-  files.onclick = () => {
-    const target = byId('transfers');
-    target.hidden = !target.hidden;
-    files.setAttribute('aria-expanded', String(!target.hidden));
-  };
-  function replace(next, restore = false) {
-    if (restore) projectFiles.reset();
+  function replace(next) {
     state = next;
     activate(true, false);
   }
   const options = { current: () => state, initial: blank, notice, replace };
-  const projectFiles = initProjectFiles({ ...options, project, remove: removeCurrent, persist });
+  const projectFiles = initProjectFiles({ ...options, project, remove: removeCurrent });
   initTransfers({ ...options, getResult: () => result });
-  const exportNode = initNodeFiles({ ...options, project, adapter, accept(next, name) {
+  initNodeFiles({ ...options, project, adapter, accept(next, name) {
     state = next;
     byId('librarySearch').value = '';
     refresh();
@@ -635,10 +676,6 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       group.scrollIntoView({ block: 'nearest' });
     }
   } });
-  byId('quickExportNode').onclick = () => {
-    nodeDialog.close();
-    exportNode(sourceNode);
-  };
   async function start() {
     storageStatus(storageError);
     const hint = document.querySelector('.tree-hint');

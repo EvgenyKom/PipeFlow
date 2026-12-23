@@ -44,7 +44,7 @@ export function groupLines(pipelines, query, nodeNames = [], manualOrder = false
   return [...groups].sort(([a], [b]) => a.localeCompare(b, 'ru'));
 }
 
-export function renderLibrary(project, open, remove, duplicate, addLine, removeNode, manageNode) {
+export function renderLibrary(project, open, remove, duplicate, addLine, manageNode, manageLine) {
   const term = byId('librarySearch').value.trim();
   const list = byId('libraryList');
   const collapsed = new Set([...list.querySelectorAll('details[data-system]:not([open])')]
@@ -81,22 +81,15 @@ export function renderLibrary(project, open, remove, duplicate, addLine, removeN
       manage.textContent = '⋯';
       manage.title = 'Действия с узлом «' + system + '»';
       manage.setAttribute('aria-label', manage.title);
-      manage.onclick = () => manageNode(system);
+      manage.onclick = () => manageNode(system, manage);
       node.append(manage);
     }
-    if (!lines.length) {
-      const del = document.createElement('button');
-      del.className = 'remove';
-      del.textContent = 'Удалить пустой узел';
-      del.onclick = () => removeNode(system);
-      group.append(del);
-    }
-    for (const line of lines) group.append(lineEntry(project, line, open, remove, duplicate));
+    for (const line of lines) group.append(lineEntry(project, line, open, remove, duplicate, manageLine));
     list.append(node);
   }
 }
 
-function lineEntry(project, line, open, remove, duplicate) {
+function lineEntry(project, line, open, remove, duplicate, manageLine) {
   const values = displayGauge(line.calculation.values);
   const row = document.createElement('article');
   row.dataset.kind = 'line';
@@ -130,30 +123,17 @@ function lineEntry(project, line, open, remove, duplicate) {
   const important = saved.warnings.filter(code => needsReview(noticeLevel(code)));
   warnings.title = important.map(code => describe({ code })).join(' ');
   warnings.textContent = important.length ? 'Проверить · ' + important.length : '';
-  const copy = document.createElement('button');
-  copy.className = 'duplicate';
-  copy.title = 'Создать копию линии «' + values.name + '»';
-  copy.setAttribute('aria-label', copy.title);
-  copy.onclick = () => duplicate(line);
-  const del = document.createElement('button');
-  del.className = 'remove';
-  del.title = 'Удалить линию «' + values.name + '»';
-  del.setAttribute('aria-label', 'Удалить линию ' + values.name);
-  del.onclick = () => remove(line);
   const title = document.createElement('span');
   if (line.summary.legacy) title.append('Архив · ');
   const dimension = document.createElement(saved.pipeId ? 'strong' : 'span');
   dimension.textContent = size(saved.pipeId);
   title.append(dimension, variantSummary(saved), velocityLabel(saved));
   button.append(name, title, info, warnings);
-  const actions = document.createElement('details');
+  const actions = document.createElement('button');
   actions.className = 'line-actions';
-  const toggle = document.createElement('summary');
-  toggle.textContent = '⋯';
-  toggle.setAttribute('aria-label', 'Действия с линией «' + values.name + '»');
-  copy.textContent = 'Копировать';
-  del.textContent = 'Удалить';
-  actions.append(toggle, copy, del);
+  actions.textContent = '⋯';
+  actions.setAttribute('aria-label', 'Действия с трубопроводом «' + values.name + '»');
+  actions.onclick = () => manageLine(line, actions, () => duplicate(line), () => remove(line));
   row.append(button, actions);
   return row;
 }

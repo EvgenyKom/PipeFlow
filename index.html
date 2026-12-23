@@ -18,7 +18,33 @@
       </div>
       <h1>Подбор диаметра трубопровода</h1>
       <button id="schedule"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M10 9v11"/></svg>Ведомость</button>
-      <button id="files" aria-expanded="false" aria-controls="transfers"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l5 5v13H6zM14 3v6h6M9 13h8m-8 4h6"/></svg>Файлы ▾</button>
+      <details class="tool-menu" id="fileMenu">
+        <summary id="files">Файл ▾</summary>
+        <div id="transfers">
+          <button id="fileNew">Новый расчёт</button>
+          <button id="fileOpen">Открыть расчёт…</button>
+          <button id="fileSave" aria-keyshortcuts="Control+S Meta+S">Сохранить расчёт <kbd>Ctrl+S</kbd></button>
+          <button id="fileAs" aria-keyshortcuts="Control+Shift+S Meta+Shift+S">Сохранить расчёт как… <kbd>Ctrl+Shift+S</kbd></button>
+          <details name="exchange"><summary>Импорт</summary>
+            <button id="importProject">Проект…</button>
+            <button id="importNode">Технологический узел…</button>
+            <button id="importFile">Трубопровод…</button>
+          </details>
+          <details name="exchange"><summary>Экспорт</summary>
+            <button id="exportProject">Проект</button>
+            <button id="exportNode">Технологический узел…</button>
+            <button id="save">Трубопровод</button>
+          </details>
+          <button id="fileClose">Закрыть расчёт</button>
+          <input id="projectInput" type="file" accept=".pipeflow,.pfbackup,.json" hidden>
+          <input id="importProjectInput" type="file" accept=".pfproject,.pipeflow,.json,.pfbackup" hidden>
+          <input id="nodeInput" type="file" accept=".pfnode" hidden>
+          <input id="load" type="file" accept=".pfline,.json" hidden>
+        </div>
+      </details>
+      <div class="save-state" title="Автосохранение в браузере не обновляет файл">
+        <strong id="diskState" role="status"></strong><span id="browserState"></span>
+      </div>
       <details class="tool-menu"><summary>Помощь ▾</summary>
         <div><button id="reference" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Справка</button>
           <button id="guide" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h1m3 0h4M8 12h1m3 0h4M8 16h1m3 0h4"/></svg>Инструкция</button>
@@ -35,69 +61,26 @@
     </div>
   </header>
   <div class="wrap shell">
-  <aside class="workspace" aria-label="Проекты и линии">
-    <h2>Проекты и линии <button id="newProject" title="Новый проект" aria-label="Новый проект">＋</button></h2>
+  <aside class="workspace" aria-label="Проекты">
+    <h2>Проекты <button id="newProject" title="Новый проект" aria-label="Новый проект">＋</button></h2>
     <div id="registry">
       <p class="tree-hint" hidden>Перетащите для перемещения · Ctrl для копии</p>
       <div id="projectTree"></div>
       <div id="branch">
-        <div class="save-state"><span id="browserState"></span><span id="diskState"></span></div>
         <p id="projectDescription"></p>
         <div class="library-search"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg><input id="librarySearch" type="search" placeholder="Поиск по узлам и линиям" aria-label="Поиск по узлам и линиям"></div>
         <button id="showActive" hidden>Текущая линия скрыта · Показать</button><div id="libraryList"></div>
         <button id="newPipe">＋ Новая линия</button>
-        <div id="projectActions">
+        <div id="projectActions" class="project-actions">
           <button id="newNode" title="Новый технологический узел" aria-label="Новый технологический узел">＋</button>
-          <button id="editProject" title="Изменить проект" aria-label="Изменить проект">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg>
-          </button>
-          <button id="closeProject" class="remove" title="Закрыть проект" aria-label="Закрыть проект">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg>
-          </button>
+          <button id="manageProject" aria-label="Действия с проектом">⋯</button>
         </div>
       </div>
     </div>
   </aside>
   <main>
-    <div id="transfers" hidden>
-      <h3>Проект · .pipeflow</h3>
-      <div class="tools">
-        <button id="fileNew">Новый проект</button>
-        <button id="fileOpen">Открыть проект…</button>
-        <button id="fileSave" class="primary" aria-keyshortcuts="Control+S Meta+S">Сохранить проект <kbd>Ctrl+S</kbd></button>
-        <button id="fileAs" aria-keyshortcuts="Control+Shift+S Meta+Shift+S">Сохранить как… <kbd>Ctrl+Shift+S</kbd></button>
-        <button id="fileClose">Закрыть проект</button>
-        <input id="projectInput" type="file" accept=".pipeflow,.json" hidden>
-      </div>
-      <p id="fileStatus" role="status"></p>
-      <details>
-        <summary>Обмен расчётами</summary>
-        <div class="tools">
-          <button id="save">Экспорт трубопровода</button>
-          <button id="importFile">Импорт трубопровода…</button>
-        </div>
-        <small>Файл .pfline содержит текущий расчёт. При импорте он откроется как черновик.</small>
-        <div class="tools">
-          <button id="exportNode">Экспорт узла…</button>
-          <button id="importNode">Импорт узла…</button>
-        </div>
-        <small>Файл .pfnode содержит один узел со всеми сохранёнными линиями.</small>
-        <input id="nodeInput" type="file" accept=".pfnode" hidden>
-      </details>
-      <details>
-        <summary>Сохранить все данные и проекты</summary>
-        <div class="tools">
-          <button id="exportLibrary">Скачать копию</button>
-          <button id="restoreFile">Восстановить из копии</button>
-        </div>
-        <small id="lastBackup">Перед переносом HTML скачайте все проекты.</small>
-        <small>Копия .pfbackup содержит все открытые проекты и черновики. При восстановлении она заменит их целиком.</small>
-      </details>
-      <input id="load" type="file" accept=".pfline,.json" hidden>
-      <input id="backupInput" type="file" accept=".pfbackup,.json" hidden>
-    </div>
     <p id="projectNotice" role="status" hidden></p>
-    <button id="backupNow" hidden>Скачать резервную копию</button>
+    <button id="backupNow" hidden>Сохранить расчёт как…</button>
     <p id="storageWarning" role="alert" hidden></p>
   <small id="inputWarning" role="alert" hidden></small>
   <dialog id="copyDialog"><form method="dialog" class="fields">
@@ -111,7 +94,9 @@
     <p id="scheduleName"></p>
     <div class="tools"><input type="search" id="scheduleSearch" placeholder="Узел или линия">
     <label class="lock"><input type="checkbox" id="issuesOnly">С замечаниями</label>
-    <button id="scheduleCsv">CSV</button><button id="schedulePrint">Печать / PDF</button></div>
+    <button id="scheduleCsv" title="Скачать таблицу в формате CSV для открытия в Excel. Учитываются фильтры и сортировка.">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Экспорт ведомости
+    </button><button id="schedulePrint">Печать / PDF</button></div>
     <div class="scroll"><table><thead id="scheduleHead"></thead><tbody id="scheduleRows"></tbody></table></div>
   </dialog>
   <dialog id="nodeTransferDialog" aria-labelledby="nodeTransferTitle">
@@ -142,13 +127,7 @@
       <h2 id="nodeTitle">Новый технологический узел</h2>
       <div class="fields">
         <label>Название узла<input id="nodeName" required maxlength="150" placeholder="Трубопроводы сетевой воды"></label>
-        <label id="nodeActionLabel" hidden>Действие<select id="nodeAction">
-          <option value="rename">Переименовать</option><option value="copy">Копировать с линиями</option>
-          <option value="move">Переместить в другой проект</option><option value="delete">Удалить с линиями</option>
-        </select></label>
-        <label id="nodeTargetLabel" hidden>Проект назначения<select id="nodeTarget"></select></label>
         <div class="tools">
-          <button type="button" id="quickExportNode" hidden>Экспортировать узел</button>
           <button type="button" id="cancelNode">Отмена</button>
           <button class="primary" type="submit" id="applyNode">Создать узел</button>
         </div>
@@ -191,10 +170,11 @@
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V10l6 3v-3l6 3V4h4l2 17H3ZM7 17h1m3 0h1m3 0h1"/></svg>
         <span id="currentProject"></span>
         <svg class="icon separator" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-        <label class="node-field">
+        <span class="node-field">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6V4h7l3 3h8v13H3V6ZM3 10h18"/></svg>
-          <input form="parameters" id="pipeSystem" aria-label="Технологический узел" maxlength="150" placeholder="Технологический узел">
-        </label>
+          <span id="currentNode"></span>
+        </span>
+        <input type="hidden" form="parameters" id="pipeSystem">
       </div>
       <div class="line-header">
         <label class="line-name">
@@ -337,9 +317,9 @@
       <section class="panel sizes" aria-label="Варианты труб">
         <div class="table-head">
           <h2><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M10 10v10M3 15h18"/></svg>Варианты труб</h2>
-          <button type="button" id="csv" disabled title="Все проверенные размеры независимо от фильтров">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>CSV · все размеры
-        </button>
+          <button type="button" id="csv" disabled title="Скачать таблицу в формате CSV для открытия в Excel. Включены все проверенные типоразмеры независимо от фильтров.">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Экспорт типоразмеров
+          </button>
           <div class="size-count"><span id="count"></span><button type="button" id="excludedCount" aria-controls="partialLimits" aria-expanded="false" hidden></button></div>
         </div>
         <div id="partialLimits" hidden></div>
@@ -441,7 +421,7 @@
         <h3>Атмосферное давление</h3>
         <p>Введите избыточное давление. После приведения к одной единице давление рассчитывается по формуле Pабс = Pизб + Pатм. При смене единицы рабочее давление автоматически переводится в выбранную единицу.</p>
         <p>Например, при 0,4 МПа (изб.) и 0,101325 МПа атмосферного давления абсолютное давление равно 0,501325 МПа. Оно используется для определения температуры насыщения, фазы и плотности среды, поэтому может измениться скорость и подобранный размер. Для СТО 747 используется избыточное давление. Для таблиц ЦКТИ сравнивается абсолютное давление. При температуре воды до 115 °C включительно доступен предварительный подбор вне области применения ЦКТИ. Для пара требуется давление выше 0,07 МПа изб. При давлении ниже 2,2 МПа изб. и температуре до 400 °C включительно программа также предлагает рассмотреть СТО 747.</p>
-        <p>Нажмите карандаш рядом с проектом и снимите флажок стандартного давления. Новые линии наследуют настройку проекта. Перед пересчётом сохранённых линий проверьте изменения и подтвердите их. Архивные линии сохраняют исходные значения. Настройка проекта вводится в МПа. В результатах и отчёте все три давления показаны в единицах открытой линии.</p>
+        <p>Выберите «⋯» → «Свойства» рядом с проектом и снимите флажок стандартного давления. Новые линии наследуют настройку проекта. Перед пересчётом сохранённых линий проверьте изменения и подтвердите их. Архивные линии сохраняют исходные значения. Настройка проекта вводится в МПа. В результатах и отчёте все три давления показаны в единицах открытой линии.</p>
         <h3>Состояние среды</h3>
         <p>Для IAPWS-IF97 доступны области 1 и 2 и линия насыщения. При вводе температуры и давления диапазон составляет 0–800 °C и 0,000611212677444–100 МПа абс. Область 3 исключена. Вблизи насыщения выберите водяную или паровую ветвь. Обе ветви доступны до давления насыщения при 350 °C, около 16,529 МПа абс.</p>
         <p>Методика не охватывает двухфазные смеси, самотёк, потери давления и расчёт на прочность.</p>

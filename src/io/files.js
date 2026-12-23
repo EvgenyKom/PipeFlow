@@ -51,7 +51,7 @@ export function exportDocument(state, kind, result = null) {
 
 export function prepareImport(state, document, restore = false) {
   checkDocument(document);
-  requireValid(document.application !== 'pipeflow-node', 'Выберите «Обмен расчётами» → «Импорт узла».');
+  requireValid(document.application !== 'pipeflow-node', 'Импорт узла доступен через «Файл» → «Импорт» → «Технологический узел».');
   let next;
   if (restore) {
     requireValid(document.application === 'pipeflow-workspace', 'Для восстановления нужна резервная копия.');
@@ -81,4 +81,15 @@ export function prepareImport(state, document, restore = false) {
   }
   encode(next);
   return next;
+}
+
+export function readCalculation(raw, initial) {
+  const document = decodeFile(raw, initial);
+  if (document.application === 'pipeflow-workspace') return { state: document, legacy: false };
+  if (document.application === 'pipeflow-project') {
+    const state = workspace(document.project);
+    encode(state);
+    return { state, legacy: true };
+  }
+  throw new Error('Для узла или трубопровода выберите «Файл» → «Импорт».');
 }

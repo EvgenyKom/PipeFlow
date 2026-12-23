@@ -155,5 +155,4 @@ export function initNodeFiles({ current, project, initial, adapter, accept, noti
       notice('Узел не импортирован. ' + (reason instanceof TypeError ? 'Проверьте структуру и кодировку файла.' : reason.message), true);
     }
   };
-  return exportNode;
 }

@@ -1,3 +1,4 @@
+import { validLineTarget } from '../projects/tree.js';
 import { groupLines } from './library.js';
 import './styles/treeDrag.css';
 
@@ -48,6 +49,7 @@ export function initTreeDrag(tree, getState, commit) {
       element = element.closest('details').querySelector('summary');
     }
     const target = describe(element);
+    if (source.kind === 'line' && !validLineTarget(source, target, source.node)) return null;
     const sameLevel = source.kind === target.kind;
     if (sameLevel && target.kind === 'node' && !target.node) return null;
     if (!drag.copy && (element === drag.element ||
@@ -83,9 +85,8 @@ export function initTreeDrag(tree, getState, commit) {
       if (drop?.marker === 'inside') drag.timer = setTimeout(() => expand(drop.element), 550);
     }
     drag.drop = drop;
-    const ungrouped = drag.source.kind === 'line' && drop?.target.kind === 'project';
     drag.badge.textContent = (drag.copy ? '＋ Копировать' : 'Переместить') + ' · '
-      + (ungrouped ? 'В «Без узла»' : drag.label);
+      + drag.label;
     drag.badge.style.left = Math.max(4, Math.min(drag.x + 14, innerWidth - drag.badge.offsetWidth - 8)) + 'px';
     drag.badge.style.top = Math.min(drag.y + 16, innerHeight - drag.badge.offsetHeight - 8) + 'px';
   }
@@ -124,7 +125,7 @@ export function initTreeDrag(tree, getState, commit) {
 
   tree.addEventListener('pointerdown', event => {
     if (drag || event.button !== 0 || !event.isPrimary || event.pointerType === 'touch') return;
-    if (event.target.closest('.remove, .duplicate, .add-line, .manage-node, #projectActions')) return;
+    if (event.target.closest('.line-actions, .tree-editor, .add-line, .manage-node, #projectActions')) return;
     const element = event.target.closest('[data-kind]');
     if (!element) return;
     const source = describe(element);

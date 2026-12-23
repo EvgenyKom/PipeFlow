@@ -1,112 +1,69 @@
-import { decodeFile, prepareImport } from '../io/files.js';
-import { projectFile, readProjectText, writeProject } from '../io/projectFile.js';
+import { encode, readCalculation } from '../io/files.js';
+import { readProjectText, writeProject } from '../io/projectFile.js';
+import { newProject, workspace } from '../projects/workspace.js';
 import { downloadText } from './download.js';
 
 const byId = id => document.getElementById(id);
-const types = [{ description: 'Проект PipeFlow', accept: { 'application/json': ['.pipeflow'] } }];
+const types = [{ description: 'Расчёт PipeFlow', accept: { 'application/json': ['.pipeflow'] } }];
 
-export function initProjectFiles({ project, current, replace, remove, persist, notice, initial }) {
-  // Доступ к файлам действует только в текущем сеансе.
-  const links = new Map();
-  const errors = new Map();
+export function initProjectFiles({ project, current, replace, remove, notice, initial }) {
   const dialog = byId('closeDialog');
+  const input = byId('projectInput');
+  byId('fileMenu').ontoggle = event => {
+    if (!event.target.open) {
+      for (const section of byId('transfers').querySelectorAll('details')) section.open = false;
+    }
+  };
+  let link = null;
   let busy = false;
+  let failed = false;
 
-  function status(item) {
-    const link = links.get(item.id);
-    if (errors.has(item.id)) return ['!', errors.get(item.id), 'error'];
-    if (!link) return ['○', 'Файл не подключён', 'local'];
-    if (link.snapshot !== JSON.stringify(item)) return ['●', 'Есть изменения после сохранения · ' + link.name, 'changed'];
-    return ['✓', 'Сохранено · ' + link.name, 'saved'];
+  function clean() {
+    return link && !failed && link.snapshot === JSON.stringify(current());
   }
 
   function paint() {
-    const items = new Map(current().projects.map(item => [item.id, item]));
-    for (const button of document.querySelectorAll('#projectTree .project-node')) {
-      const item = items.get(button.dataset.project);
-      if (!item) continue;
-      const [symbol, title, kind] = status(item);
-      const mark = button.querySelector('i') ?? document.createElement('i');
-      mark.textContent = symbol;
-      mark.className = 'file-mark ' + kind;
-      mark.title = title;
-      mark.setAttribute('aria-label', title);
-      button.append(mark);
-    }
-    byId('diskState').textContent = 'Файл проекта · ' + status(project())[1];
-    byId('fileStatus').textContent = project().name + ' · ' + status(project())[1]
-      + ' · Автосохранение в браузере не обновляет файл.';
+    const status = failed ? 'Ошибка записи' : !link ? 'Файл не подключён'
+      : !clean() ? 'Есть изменения' : link.handle ? 'Сохранено' : 'Открыт без прямой записи';
+    byId('diskState').textContent = (link?.name ?? 'Новый расчёт') + ' · ' + status;
   }
 
-  function reset() {
-    links.clear();
-    errors.clear();
-  }
-
-  function close(item) {
-    links.delete(item.id);
-    errors.delete(item.id);
-    dialog.close();
-    remove();
-  }
-
-  function fallback(raw, name) {
+  function download(raw, name) {
     downloadText(raw, 'application/json', name);
-    notice('Проект передан браузеру. Проверьте копию в загрузках перед закрытием.', true);
+    notice('Проверьте файл в загрузках. Автоматически подтвердить запись нельзя.', true);
   }
 
-  async function save(as, closing = false) {
+  async function save(as, afterSave) {
     if (busy) return;
     busy = true;
-    const item = project();
-    const snapshot = JSON.stringify(item);
-    const previous = links.get(item.id);
-    const name = item.name.replace(/[\\/:*?"<>|]/g, '_').slice(0, 100) + '.pipeflow';
-    if (closing) dialog.close();
+    const name = link?.name ?? 'Расчёт.pipeflow';
     try {
-      const raw = projectFile(item);
-      let handle = !as && previous?.handle;
-      let expected = previous?.raw;
+      const raw = encode(current());
+      let handle = !as && link?.handle;
+      let expected = link?.raw;
       if (!handle) {
-        if (!window.showSaveFilePicker) return fallback(raw, name);
+        if (!window.showSaveFilePicker) return download(raw, name);
         handle = await window.showSaveFilePicker({ types, suggestedName: name });
-        for (const [id, link] of links) {
-          if (!link.handle || !await handle.isSameEntry(link.handle)) continue;
-          if (id !== item.id) throw new Error('Файл уже открыт в другом проекте.');
-          if (as) throw new Error('Для копии укажите другое имя.');
+        // Без проверенной привязки не заменяем непустой файл, включая прежние форматы.
+        if ((await handle.getFile()).size || (link?.handle && await handle.isSameEntry(link.handle))) {
+          throw new Error('Для нового файла выберите свободное имя.');
         }
-        if (!previous?.handle || !await handle.isSameEntry(previous.handle)) {
-          const file = await handle.getFile();
-          expected = undefined;
-          if (file.size) {
-            expected = await readProjectText(file);
-            const existing = decodeFile(expected, initial);
-            if (existing.project?.id !== item.id || existing.project.revision !== item.revision || as) {
-              throw new Error('Файл занят другой версией или проектом. Укажите новое имя.');
-            }
-            if (!confirm('Заменить содержимое «' + handle.name + '» текущим проектом?')) return;
-          }
-        }
+        expected = undefined;
       }
       await writeProject(handle, raw, expected);
-      if (project() !== item) return;
-      const unchanged = snapshot === JSON.stringify(item);
-      const saved = JSON.parse(raw).project;
-      item.revision = saved.revision;
-      item.appVersion = saved.appVersion;
-      links.set(item.id, { handle, name: handle.name, raw, snapshot: JSON.stringify(saved) });
-      errors.delete(item.id);
-      persist(true, false);
-      if (closing && unchanged) close(item);
-      notice(unchanged ? 'Проект сохранён · ' + handle.name : 'Файл записан. Остались новые изменения.');
+      link = { handle, name: handle.name, raw, snapshot: raw };
+      failed = false;
+      if (!clean()) return notice('Файл записан. Остались новые изменения.', true);
+      notice('Расчёт сохранён · ' + handle.name);
+      afterSave?.();
     } catch (error) {
       if (error.name === 'AbortError') return;
+      failed = true;
       const message = 'Запись не выполнена. ' + (error instanceof DOMException
-        ? 'Проверьте доступ к файлу и не открыт ли он для записи в другом приложении.' : error.message);
-      errors.set(item.id, message);
+        ? 'Проверьте доступ к файлу.' : error.message);
       notice(message, true);
       if (confirm(message + '\nСкачать отдельную копию .pipeflow?')) {
-        try { fallback(projectFile(item), name); } catch (e) { notice(e.message, true); }
+        try { download(encode(current()), name); } catch (e) { notice(e.message, true); }
       }
     } finally {
       busy = false;
@@ -114,11 +71,28 @@ export function initProjectFiles({ project, current, replace, remove, persist, n
     }
   }
 
-  const input = byId('projectInput');
+  function switchTo(title, next, nextLink = null, converted = false) {
+    const apply = () => {
+      link = nextLink;
+      failed = false;
+      replace(next);
+      if (converted) notice('Сохраните расчёт под новым именем. Исходный файл останется без изменений.');
+    };
+    if (clean()) return apply();
+    byId('closeTitle').textContent = title;
+    byId('closeInfo').textContent = 'Все текущие проекты и черновики будут заменены. Сохранить расчёт в файл перед продолжением?';
+    byId('closeSave').textContent = 'Сохранить и продолжить';
+    byId('closeDiscard').textContent = 'Продолжить без сохранения';
+    byId('closeDiscard').onclick = () => { dialog.close(); apply(); };
+    byId('closeSave').onclick = () => { dialog.close(); save(false, apply); };
+    dialog.showModal();
+  }
+
   function choose() {
     input.value = '';
     input.click();
   }
+
   async function open(file) {
     if (busy) return;
     busy = true;
@@ -128,36 +102,25 @@ export function initProjectFiles({ project, current, replace, remove, persist, n
         if (!window.showOpenFilePicker) return choose();
         try {
           [handle] = await window.showOpenFilePicker({
-            types: [{ description: 'Проект PipeFlow', accept: { 'application/json': ['.pipeflow', '.json'] } }],
+            types: [{ description: 'Расчёт PipeFlow', accept: { 'application/json': ['.pipeflow', '.pfbackup', '.json'] } }],
           });
         } catch (error) {
           if (error.name === 'AbortError') return;
           return choose();
         }
+        if (link?.handle && await handle.isSameEntry(link.handle)) {
+          return notice('Этот файл уже открыт. Чтобы перечитать его, сначала закройте расчёт.', true);
+        }
         file = await handle.getFile();
       }
       const raw = await readProjectText(file);
-      const incoming = decodeFile(raw, initial);
-      if (incoming.application === 'pipeflow-node') throw new Error('Выберите «Обмен расчётами» → «Импорт узла».');
-      if (incoming.application === 'pipeflow-workspace') {
-        if (!confirm('Добавить проекты из копии (' + incoming.projects.length + ')? Открытые проекты сохранятся. При совпадении будет создана копия.')) return;
-        replace(prepareImport(current(), incoming));
-        notice('Проекты добавлены. Сверьте пересчёт и прежний выбор.');
-        return;
-      }
-      if (!incoming.project) throw new Error('Для загрузки линий выберите «Обмен расчётами» → «Импорт трубопровода».');
-      const duplicate = current().projects.some(p => p.id === incoming.project.id);
-      if (duplicate && !confirm('Проект с этим идентификатором уже открыт. Добавить независимую копию?')) return;
-      const next = prepareImport(current(), incoming);
-      replace(next);
-      if (!duplicate) {
-        links.set(project().id, { handle: /\.pipeflow$/i.test(file.name) ? handle : null,
-          name: file.name, raw, snapshot: JSON.stringify(project()) });
-      }
-      notice('Проект открыт. Сверьте пересчёт и прежний выбор.');
+      const { state, legacy } = readCalculation(raw, initial);
+      const nextLink = !legacy && /\.pipeflow$/i.test(file.name)
+        ? { handle, name: file.name, raw, snapshot: JSON.stringify(state) } : null;
+      switchTo('Открыть «' + file.name + '»?', state, nextLink, !nextLink);
     } catch (error) {
-      notice('Проект не открыт. ' + (error instanceof DOMException || error instanceof TypeError
-        ? 'Проверьте доступ к файлу, его структуру и кодировку UTF-8.' : error.message), true);
+      notice('Расчёт не открыт. ' + (error instanceof DOMException || error instanceof TypeError
+        ? 'Проверьте доступ, структуру и кодировку UTF-8.' : error.message), true);
     } finally {
       busy = false;
       paint();
@@ -166,27 +129,22 @@ export function initProjectFiles({ project, current, replace, remove, persist, n
 
   byId('fileOpen').onclick = () => open();
   input.onchange = () => { if (input.files.length) open(input.files[0]); };
-  byId('fileNew').onclick = () => byId('newProject').click();
   byId('fileSave').onclick = () => save(false);
   byId('fileAs').onclick = () => save(true);
-  byId('fileClose').onclick = byId('closeProject').onclick = () => {
-    if (busy) return;
-    const item = project();
-    const saved = status(item)[2] === 'saved';
-    byId('closeTitle').textContent = 'Закрыть «' + item.name + '»?';
-    byId('closeInfo').textContent = 'Проект и черновик исчезнут из браузера. Файл на диске останется.'
-      + (saved ? '' : ' Несохранённые данные будут потеряны.');
-    byId('closeSave').hidden = saved;
-    byId('closeDiscard').textContent = saved ? 'Закрыть проект' : 'Закрыть без сохранения';
-    byId('closeDiscard').onclick = () => close(item);
-    byId('closeSave').onclick = () => save(false, true);
-    dialog.showModal();
-  };
+  for (const id of ['fileNew', 'fileClose']) {
+    byId(id).onclick = () => {
+      if (!busy) switchTo(id === 'fileNew' ? 'Создать новый расчёт?' : 'Закрыть расчёт?',
+        workspace(newProject('Первый проект', initial)));
+    };
+  }
+  function removeProject() {
+    if (!busy && confirm('Удалить проект «' + project().name + '» со всеми трубопроводами и черновиком из расчёта?')) remove();
+  }
   byId('closeCancel').onclick = () => dialog.close();
   document.addEventListener('keydown', event => {
     if (!(event.ctrlKey || event.metaKey) || event.code !== 'KeyS' || document.querySelector('dialog[open]')) return;
     event.preventDefault();
     if (!event.repeat) save(event.shiftKey);
   });
-  return { paint, reset };
+  return { paint, removeProject };
 }

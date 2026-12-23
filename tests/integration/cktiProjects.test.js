@@ -109,13 +109,13 @@ test('расчёт, проект и резервная копия сохраня
   await expect(savedReports(state.projects[0], 'project', adapter, true)).rejects.toThrow(/исполнение ЦКТИ/);
 });
 
-test('перенос и копирование в проект с другой атмосферой не подменяют давление и сталь', async () => {
+test('перенос и копирование узла в проект с другой атмосферой не подменяют давление и сталь', async () => {
   const { state, project, line } = await setup();
   const target = newProject('Другой проект', draft);
   target.atmosphere = { locked: false, value: '95' };
   state.projects.push(target);
   for (const copy of [true, false]) {
-    const { next } = arrangeTree(state, { kind: 'line', project: project.id, line: line.id }, { project: target.id }, copy);
+    const { next } = arrangeTree(state, { kind: 'node', project: project.id, node: 'Котёл' }, { kind: 'project', project: target.id }, copy);
     const moved = decodeWorkspace(encode(next)).projects[1].pipelines[0];
     expect(moved.summary).toEqual(line.summary);
     expect(moved.calculation.values.atm).toBe('101,325');

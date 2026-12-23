@@ -1,77 +1,66 @@
 import { decodeFile, encode, exportDocument, prepareImport } from '../io/files.js';
-import { readProjectText } from '../io/projectFile.js';
+import { projectFile, readProjectText } from '../io/projectFile.js';
 import { activeProject } from '../projects/workspace.js';
 import { downloadText } from './download.js';
 
 const byId = id => document.getElementById(id);
 
 export function initTransfers({ current, getResult, initial, replace, notice }) {
-  for (const [id, kind] of [['save', 'calculation'], ['exportLibrary', 'workspace']]) {
-    byId(id).onclick = () => {
-      try {
-        const date = new Date();
-        const state = current();
-        const backup = kind === 'workspace';
-        const title = backup ? 'Все проекты' : activeProject(state).draft.values.name.trim() || 'Трубопровод';
-        const name = title.replace(/[^а-яёa-z0-9 _-]/gi, '_').slice(0, 80);
-        const day = date.toLocaleDateString('sv-SE');
-        const file = 'PipeFlow-' + name + '-' + day + (backup ? '.pfbackup' : '.pfline');
-        downloadText(encode(exportDocument(state, kind, getResult())), 'application/octet-stream', file);
-        if (backup) {
-          byId(id).dispatchEvent(new Event('exported'));
-          const stamp = date.toLocaleString('ru');
-          byId('lastBackup').textContent = 'Последняя резервная копия · ' + stamp;
-          try { localStorage.setItem('pipeflow-export-date', stamp); } catch { /* Хранилище недоступно. */ }
-        }
-        notice('Файл передан браузеру. Проверьте сохранённую копию в загрузках.');
-      } catch (error) {
-        notice('Выгрузка не выполнена. ' + error.message, true);
-      }
-    };
+  function send(projectOnly) {
+    try {
+      const state = current();
+      const project = activeProject(state);
+      const title = projectOnly ? project.name : project.draft.values.name.trim() || 'Трубопровод';
+      const name = title.replace(/[\\/:*?"<>|]/g, '_').slice(0, 100);
+      const raw = projectOnly ? projectFile(project) : encode(exportDocument(state, 'calculation', getResult()));
+      downloadText(raw, 'application/octet-stream', name + (projectOnly ? '.pfproject' : '.pfline'));
+      notice('Файл передан браузеру. Проверьте копию в загрузках.');
+    } catch (error) {
+      notice('Выгрузка не выполнена. ' + error.message, true);
+    }
   }
+  byId('exportProject').onclick = () => send(true);
+  byId('save').onclick = () => send(false);
 
-  try {
-    const stamp = localStorage.getItem('pipeflow-export-date');
-    if (stamp) byId('lastBackup').textContent = 'Последняя резервная копия · ' + stamp;
-  } catch { /* Хранилище недоступно. */ }
-  function bindInput(buttonId, inputId, replaceAll) {
+  function bindInput(buttonId, inputId, projects) {
     const input = byId(inputId);
     byId(buttonId).onclick = () => {
       input.value = '';
       input.click();
     };
     input.onchange = () => {
-      if (input.files.length) importFile(input.files[0], replaceAll);
+      if (input.files.length) importFile(input.files[0], projects);
     };
   }
   bindInput('importFile', 'load', false);
-  bindInput('restoreFile', 'backupInput', true);
+  bindInput('importProject', 'importProjectInput', true);
 
-  async function importFile(file, replaceAll) {
+  async function importFile(file, projects) {
     try {
+      const target = activeProject(current());
       const incoming = decodeFile(await readProjectText(file), initial);
-      if (incoming.application === 'pipeflow-node') throw new Error('Выберите «Обмен расчётами» → «Импорт узла».');
-      if (!replaceAll && !['pipeflow-calculation', 'pipeflow-library'].includes(incoming.application)) {
-        throw new Error('Для добавления проектов выберите «Открыть проект», для полной замены — «Восстановить из копии».');
-      }
-      const next = prepareImport(current(), incoming, replaceAll);
+      if (target !== activeProject(current())) throw new Error('Проект изменился. Повторите импорт.');
+      const allowed = projects ? ['pipeflow-project', 'pipeflow-workspace'] : ['pipeflow-calculation', 'pipeflow-library'];
+      if (!allowed.includes(incoming.application)) throw new Error('Тип файла не соответствует выбранной команде импорта.');
+      const next = prepareImport(current(), incoming);
       let question;
-      if (replaceAll) {
-        question = 'Заменить ВСЕ текущие проекты и черновики резервной копией? Проектов в файле — ' + incoming.projects.length
-          + '. Убедитесь, что скачали прежнюю копию.';
+      if (projects) {
+        const items = incoming.projects ?? [incoming.project];
+        const duplicate = items.some(item => current().projects.some(p => p.id === item.id));
+        question = 'Добавить в расчёт ' + (items.length === 1 ? 'проект «' + items[0].name + '»' : 'проектов — ' + items.length)
+          + '?' + (duplicate ? ' Для совпадающих идентификаторов будут созданы независимые копии.' : '');
       } else if (incoming.application === 'pipeflow-library') {
-        const countLines = state => state.projects.find(p => p.id === state.activeProjectId).pipelines.length;
-        const added = countLines(next) - countLines(current());
+        const added = activeProject(next).pipelines.length - target.pipelines.length;
         if (!added) return notice('В реестре нет новых линий.');
         question = 'Добавить в текущий проект линий — ' + added + '? Черновик сохранится.';
       } else {
-        question = 'Заменить текущий черновик расчётом из файла? Сохранённые линии останутся в проекте.';
+        question = 'Заменить текущий черновик трубопроводом из файла? Сохранённые линии останутся в проекте.';
       }
       if (!confirm(question)) return;
-      replace(next, replaceAll);
-      notice(replaceAll ? 'Проекты и черновики восстановлены.' : 'Файл открыт. Сверьте пересчёт и прежний выбор перед сохранением.');
+      replace(next);
+      notice('Импорт выполнен. Сверьте пересчёт и прежний выбор перед сохранением.');
     } catch (error) {
-      notice('Файл не открыт. ' + (error instanceof TypeError ? 'Проверьте структуру и кодировку UTF-8.' : error.message), true);
+      notice('Импорт не выполнен. ' + (error instanceof TypeError ? 'Проверьте структуру и кодировку UTF-8.' : error.message), true);
     }
   }
 }

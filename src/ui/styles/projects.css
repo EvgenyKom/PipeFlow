@@ -12,7 +12,6 @@
 :is(#projectDialog, #nodeDialog, #nodeTransferDialog)::backdrop { background: #102c4673; }
 :is(#projectDialog, #nodeDialog, #nodeTransferDialog) .tools { justify-content: end; }
 
-#quickExportNode { margin-right: auto; }
 #nodeTransferDialog { width: min(94%, 540px); overflow-wrap: anywhere; }
 #nodeTransferInfo { color: var(--muted); }
 #nodeReviewList { max-height: 32vh; overflow-y: auto; padding-left: 20px; margin-bottom: 0; }
