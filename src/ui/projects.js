@@ -38,6 +38,25 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
   const blank = structuredClone(initial);
   blank.values.name = '';
   blank.values.flow = '';
+  const unit = byId('defaultUnit');
+  unit.replaceChildren(...Array.from(byId('unit').options, option => option.cloneNode(true)));
+  function applyDefaults() {
+    blank.values.pressure = convertPressureInput(initial.values.pressure, initial.values.unit, unit.value);
+    blank.values.unit = unit.value;
+  }
+  for (const select of [unit, byId('defaultView')]) {
+    const key = 'pipeflow-' + select.id;
+    try {
+      const value = localStorage.getItem(key);
+      if (Array.from(select.options).some(option => option.value === value)) select.value = value;
+    } catch { /* Настройки доступны в пределах сеанса. */ }
+    select.onchange = () => {
+      applyDefaults();
+      try { localStorage.setItem(key, select.value); }
+      catch { notice('Настройка действует до закрытия страницы.'); }
+    };
+  }
+  applyDefaults();
   const store = localWorkspace(() => window.localStorage);
   const loaded = store.load();
   let state = loaded.state ?? workspace(newProject('Первый проект', initial));
@@ -55,6 +74,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
 
   function storageStatus(error, advice = 'Скачайте резервную копию до закрытия страницы.') {
     storageError = error;
+    byId('browserState').textContent = error ? 'Только в памяти' : 'Сохранено в браузере';
     byId('backupNow').hidden = !error && changesSinceBackup < 25;
     message('storageWarning', error && error + ' Изменения только в памяти. ' + advice);
   }
@@ -72,12 +92,14 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     projectFiles.paint();
     if (!storageError && ++changesSinceBackup === 25) {
       byId('backupNow').hidden = false;
-      notice('Пора обновить резервную копию. Откройте «Файлы» → «Резервное копирование».');
+      notice('Пора обновить резервную копию. Откройте «Файлы» → «Сохранить все данные и проекты».');
     }
   }
   function persist(immediate = false, touch = true) {
     if (touch) project().updatedAt = new Date().toISOString();
     pending = true;
+    byId('browserState').textContent = 'Сохранение в браузере…';
+    projectFiles.paint();
     clearTimeout(timer);
     if (immediate) flush();
     else {
@@ -113,7 +135,8 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     save.disabled = !result;
     save.hidden = Boolean(line && !isDirty && !copy && !comparison.missing);
     save.textContent = copy ? 'Сохранить копию' : line ? 'Обновить линию' : 'Сохранить линию';
-    byId('draftState').textContent = line && isDirty ? 'Есть несохранённые изменения' : '';
+    byId('draftState').classList.toggle('dirty', Boolean(line && isDirty));
+    byId('draftState').textContent = !line ? 'Черновик линии' : isDirty ? 'Линия изменена · в дереве сохранённая версия' : 'Линия сохранена в проекте';
     byId('discard').hidden = !line || !isDirty;
     if (differs(project().draft, projectAtmosphere(project()))) {
       comparison.messages.push('Использовано атмосферное давление линии ' + project().draft.values.atm
@@ -312,7 +335,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     project().atmosphere ??= projectAtmosphere(project());
     byId('diameterFilter').value = '';
     byId('steelFilter').value = '';
-    byId('onlyPass').checked = true;
+    byId(byId('defaultView').value).checked = true;
     byId('librarySearch').value = '';
     notice('');
     sync();
@@ -618,6 +641,11 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
   };
   async function start() {
     storageStatus(storageError);
+    const hint = document.querySelector('.tree-hint');
+    try {
+      hint.hidden = localStorage.getItem('pipeflow-tree-hint') === 'seen';
+      localStorage.setItem('pipeflow-tree-hint', 'seen');
+    } catch { hint.hidden = false; }
     // Только отсутствующая запись означает первый запуск. Ошибка чтения — отдельный случай.
     if (loaded.state !== null) return activate(false);
     try {

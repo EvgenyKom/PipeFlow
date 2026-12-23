@@ -33,6 +33,7 @@ export function initProjectFiles({ project, current, replace, remove, persist, n
       mark.setAttribute('aria-label', title);
       button.append(mark);
     }
+    byId('diskState').textContent = 'Файл проекта · ' + status(project())[1];
     byId('fileStatus').textContent = project().name + ' · ' + status(project())[1]
       + ' · Автосохранение в браузере не обновляет файл.';
   }

@@ -80,6 +80,15 @@ test('десятичная запятая и точка, знак, экспон�
     .toEqual({ mode: 'satLiquid', pressureAbsPa: 493591 });
 });
 
+test('компактная таблица сохраняет варианты стали и ручной выбор', () => {
+  const rows = [4, 2, 1, 2, 3].map((innerDiameterM, variantId) => ({ innerDiameterM, variantId, pipeId: String(innerDiameterM) }));
+  const compact = selected => visibleRows({ rows, selected }, 'compact', '99', 'сталь');
+  expect(compact(rows[3])).toEqual([rows[1], rows[3], rows[4]]);
+  expect(compact(rows[2])).toEqual([rows[2], rows[1]]);
+  expect(compact(rows[0])).toEqual([rows[4], rows[0]]);
+  expect(visibleRows({ rows, nearestPipeIds: ['3'] }, 'compact', '')).toEqual([rows[4]]);
+});
+
 test('три фильтра, точный диаметр и скрытый ручной выбор', async () => {
   const result = await localApiAdapter.calculatePipeline(prepareRequest(sample, '377x9').request);
   const keys = (filter, d = '') => visibleRows(result, filter, d).map(row => row.pipeId);

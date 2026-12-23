@@ -7,7 +7,7 @@
 #comparison { margin-top: 0; }
 #draftState { color: var(--ink); font-weight: 600; }
 #draftState:empty { display: none; }
-#draftState::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; background: #f28a20; border-radius: 50%; }
+#draftState.dirty::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; background: #f28a20; border-radius: 50%; }
 :is(#projectDialog, #nodeDialog, #nodeTransferDialog) { border: 1px solid var(--line); width: min(94%, 480px); padding: 0; border-radius: 14px; color: var(--ink); }
 :is(#projectDialog, #nodeDialog, #nodeTransferDialog)::backdrop { background: #102c4673; }
 :is(#projectDialog, #nodeDialog, #nodeTransferDialog) .tools { justify-content: end; }

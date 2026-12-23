@@ -52,7 +52,7 @@ export function initTransfers({ current, getResult, initial, replace, notice }) 
       const incoming = decodeFile(await readProjectText(file), initial);
       if (incoming.application === 'pipeflow-node') throw new Error('Выберите «Обмен расчётами» → «Импорт узла».');
       if (!replaceAll && !['pipeflow-calculation', 'pipeflow-library'].includes(incoming.application)) {
-        throw new Error('Для добавления проектов выберите «Открыть проект», для полной замены — «Восстановить все проекты».');
+        throw new Error('Для добавления проектов выберите «Открыть проект», для полной замены — «Восстановить из копии».');
       }
       const next = prepareImport(current(), incoming, replaceAll);
       let question;

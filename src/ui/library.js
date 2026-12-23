@@ -132,13 +132,11 @@ function lineEntry(project, line, open, remove, duplicate) {
   warnings.textContent = important.length ? 'Проверить · ' + important.length : '';
   const copy = document.createElement('button');
   copy.className = 'duplicate';
-  copy.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/></svg>';
   copy.title = 'Создать копию линии «' + values.name + '»';
   copy.setAttribute('aria-label', copy.title);
   copy.onclick = () => duplicate(line);
   const del = document.createElement('button');
   del.className = 'remove';
-  del.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>';
   del.title = 'Удалить линию «' + values.name + '»';
   del.setAttribute('aria-label', 'Удалить линию ' + values.name);
   del.onclick = () => remove(line);
@@ -148,7 +146,15 @@ function lineEntry(project, line, open, remove, duplicate) {
   dimension.textContent = size(saved.pipeId);
   title.append(dimension, variantSummary(saved), velocityLabel(saved));
   button.append(name, title, info, warnings);
-  row.append(button, copy, del);
+  const actions = document.createElement('details');
+  actions.className = 'line-actions';
+  const toggle = document.createElement('summary');
+  toggle.textContent = '⋯';
+  toggle.setAttribute('aria-label', 'Действия с линией «' + values.name + '»');
+  copy.textContent = 'Копировать';
+  del.textContent = 'Удалить';
+  actions.append(toggle, copy, del);
+  row.append(button, actions);
   return row;
 }
 

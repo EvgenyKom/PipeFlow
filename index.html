@@ -17,40 +17,37 @@
         </svg>PipeFlow
       </div>
       <h1>Подбор диаметра трубопровода</h1>
-      <div class="report-tools">
-        <button type="button" id="csv" disabled title="Все проверенные размеры независимо от фильтров">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>CSV · все размеры
-        </button>
-        <label><span class="print-label">Печать</span>
-          <select id="printScope" aria-label="Область печати">
-            <option value="current">Текущий расчёт</option>
-          </select>
-        </label>
-        <button type="button" id="print" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Печать / PDF</button>
-      </div>
       <button id="schedule"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M10 9v11"/></svg>Ведомость</button>
       <button id="files" aria-expanded="false" aria-controls="transfers"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l5 5v13H6zM14 3v6h6M9 13h8m-8 4h6"/></svg>Файлы ▾</button>
-      <button id="reference" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Справка</button>
-      <button id="guide" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h1m3 0h4M8 12h1m3 0h4M8 16h1m3 0h4"/></svg>Инструкция</button>
-      <button id="theme" type="button" aria-label="Тёмная тема" aria-pressed="false">
+      <details class="tool-menu"><summary>Помощь ▾</summary>
+        <div><button id="reference" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Справка</button>
+          <button id="guide" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h1m3 0h4M8 12h1m3 0h4M8 16h1m3 0h4"/></svg>Инструкция</button>
+          <button id="reset" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>Исходный пример</button></div>
+      </details>
+      <details class="tool-menu"><summary aria-label="Настройки" title="Настройки">⚙</summary>
+        <div><button id="theme" type="button" aria-label="Тёмная тема" aria-pressed="false">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg><span>Тёмная тема</span>
       </button>
+          <label>Давление новых линий<select id="defaultUnit"></select></label>
+          <label>Таблица при открытии линии<select id="defaultView"><option value="compact">Выбор и соседи</option><option value="onlyPass">В диапазоне</option><option value="showAll">Все варианты</option></select></label>
+        </div>
+      </details>
     </div>
   </header>
   <div class="wrap shell">
   <aside class="workspace" aria-label="Проекты и линии">
-    <h2>Проекты и линии</h2>
+    <h2>Проекты и линии <button id="newProject" title="Новый проект" aria-label="Новый проект">＋</button></h2>
     <div id="registry">
-      <button id="newProject">＋ Новый проект</button>
-      <p class="tree-hint">Перетащите для перемещения · Ctrl для копии</p>
+      <p class="tree-hint" hidden>Перетащите для перемещения · Ctrl для копии</p>
       <div id="projectTree"></div>
       <div id="branch">
+        <div class="save-state"><span id="browserState"></span><span id="diskState"></span></div>
         <p id="projectDescription"></p>
         <div class="library-search"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg><input id="librarySearch" type="search" placeholder="Поиск по узлам и линиям" aria-label="Поиск по узлам и линиям"></div>
-        <button id="newNode">＋ Технологический узел</button>
         <button id="showActive" hidden>Текущая линия скрыта · Показать</button><div id="libraryList"></div>
         <button id="newPipe">＋ Новая линия</button>
         <div id="projectActions">
+          <button id="newNode" title="Новый технологический узел" aria-label="Новый технологический узел">＋</button>
           <button id="editProject" title="Изменить проект" aria-label="Изменить проект">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg>
           </button>
@@ -60,7 +57,6 @@
         </div>
       </div>
     </div>
-    <button id="reset" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>Исходный пример</button>
   </aside>
   <main>
     <div id="transfers" hidden>
@@ -89,10 +85,10 @@
         <input id="nodeInput" type="file" accept=".pfnode" hidden>
       </details>
       <details>
-        <summary>Резервное копирование</summary>
+        <summary>Сохранить все данные и проекты</summary>
         <div class="tools">
-          <button id="exportLibrary">Сохранить все проекты</button>
-          <button id="restoreFile">Восстановить все проекты</button>
+          <button id="exportLibrary">Скачать копию</button>
+          <button id="restoreFile">Восстановить из копии</button>
         </div>
         <small id="lastBackup">Перед переносом HTML скачайте все проекты.</small>
         <small>Копия .pfbackup содержит все открытые проекты и черновики. При восстановлении она заменит их целиком.</small>
@@ -328,15 +324,29 @@
           <strong id="stateInfo"></strong>
         </div>
       </div>
-      <section class="panel sizes" aria-label="Проверка типоразмеров">
+      <details class="print-picker"><summary>Печать / PDF</summary>
+        <div class="report-tools">
+          <label><span class="print-label">Печать</span>
+          <select id="printScope" aria-label="Область печати">
+            <option value="current">Текущий расчёт</option>
+          </select>
+        </label>
+        <button type="button" id="print" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Печать / PDF</button>
+      </div>
+      </details>
+      <section class="panel sizes" aria-label="Варианты труб">
         <div class="table-head">
-          <h2><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M10 10v10M3 15h18"/></svg>Проверка типоразмеров</h2>
+          <h2><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M10 10v10M3 15h18"/></svg>Варианты труб</h2>
+          <button type="button" id="csv" disabled title="Все проверенные размеры независимо от фильтров">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>CSV · все размеры
+        </button>
           <div class="size-count"><span id="count"></span><button type="button" id="excludedCount" aria-controls="partialLimits" aria-expanded="false" hidden></button></div>
         </div>
         <div id="partialLimits" hidden></div>
         <div class="filters">
           <div class="switch" role="radiogroup" aria-label="Показать типоразмеры">
-            <label><input type="radio" name="show" id="onlyPass" checked>В диапазоне</label>
+            <label><input type="radio" name="show" id="compact" checked>Выбор и соседи</label>
+            <label><input type="radio" name="show" id="onlyPass">В диапазоне</label>
             <label><input type="radio" name="show" id="withNearest">С ближайшими</label>
             <label><input type="radio" name="show" id="showAll">Все</label>
           </div>

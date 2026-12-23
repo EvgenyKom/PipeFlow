@@ -125,7 +125,7 @@ byId('rows').addEventListener('click', async event => {
 });
 byId('autoSelect').addEventListener('click', async () => {
   await projects.choose(null);
-  if (document.activeElement === document.body) byId('onlyPass').focus();
+  if (document.activeElement === document.body) document.querySelector('input[name=show]:checked').focus();
 });
 document.querySelector('.switch').addEventListener('change', () => {
   delete byId('withNearest').dataset.auto;
@@ -133,3 +133,17 @@ document.querySelector('.switch').addEventListener('change', () => {
 });
 byId('steelFilter').onchange = () => renderTable(result);
 byId('diameterFilter').addEventListener('input', () => renderTable(result));
+
+function closeMenus(except) {
+  for (const menu of document.querySelectorAll('.tool-menu[open], .line-actions[open]')) {
+    if (menu !== except) menu.open = false;
+  }
+}
+document.addEventListener('click', event => {
+  closeMenus(event.target.closest('button') ? null : event.target.closest('.tool-menu, .line-actions'));
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  document.querySelector('.tool-menu[open] summary, .line-actions[open] summary')?.focus();
+  closeMenus();
+});

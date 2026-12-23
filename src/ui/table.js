@@ -7,6 +7,12 @@ import { velocityStatus } from '../reports/labels.js';
 const key = row => row?.variantId ?? row?.pipeId;
 
 export function visibleRows(result, filter, diameter, steel = '') {
+  if (filter === 'compact') {
+    if (!result.selected) return visibleRows(result, 'withNearest', '');
+    const rows = [...result.rows].sort((a, b) => a.innerDiameterM - b.innerDiameterM);
+    const index = rows.findIndex(row => key(row) === key(result.selected));
+    return index < 0 ? [] : rows.slice(Math.max(0, index - 1), index + 2);
+  }
   const target = diameter.trim().replace(',', '.');
   return result.rows.filter(row => {
     if (steel && result.ckti && !ckti.materials[row.materialId].includes(steel)) return false;
@@ -22,7 +28,7 @@ export function autoNearest(result) {
 
 function rowStatus(row, result, filter) {
   if (row.velocityAccepted) return 'В диапазоне';
-  if (filter === 'withNearest') {
+  if (filter === 'withNearest' || filter === 'compact') {
     const { minMS, maxMS } = result.velocityRange;
     const delta = Math.abs(row.velocityMS - (row.velocityMS > maxMS ? maxMS : minMS));
     return velocityStatus(row, result) + ' на ' + number(delta, 3) + ' м/с';

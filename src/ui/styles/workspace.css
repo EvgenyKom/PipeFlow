@@ -12,7 +12,7 @@
   .workspace { position: sticky; top: 10px; padding: 14px; max-height: calc(100vh - 24px); overflow: auto; overflow-wrap: anywhere; }
   .workspace button { width: 100%; }
   .workspace h2 { font-size: 18px; padding: 6px 3px; }
-  #newNode { margin-block: 4px 8px; }
+
   #libraryList .node { position: relative; }
   #libraryList .node summary { padding-right: 36px; line-height: 22px; }
   #libraryList .add-line {
@@ -21,7 +21,7 @@
   }
   #libraryList .node article { margin-left: 12px; }
   #libraryList .node article:not(.active) { border-left-color: var(--line); }
-  #newProject, #newPipe { margin: 10px 0; }
+  #newPipe { margin: 10px 0; }
   #projectDescription { font-size: 13px; color: var(--muted); margin: 4px; }
   .library-search { position: relative; }
   .library-search .icon { position: absolute; top: 16px; left: 10px; pointer-events: none; }
@@ -31,9 +31,6 @@
     width: 17px; height: 17px; transform: none; vertical-align: middle;
   }
   #libraryList summary .icon { margin-right: 5px; }
-  #libraryList article :is(.remove, .duplicate) { position: absolute; top: 5px; right: 8px; width: 29px; color: var(--muted); }
-  #libraryList article :is(.remove, .duplicate) .icon { color: currentColor; }
-  #libraryList article .duplicate { right: 40px; }
   #libraryList article .duplicate:is(:hover, :focus-visible) { color: var(--blue); background: var(--soft); }
   #libraryList article .remove:is(:hover, :focus-visible) { color: #b43131; background: #ffe9e9; }
   #projectTree .project-node {
@@ -63,7 +60,7 @@
   #libraryList .line-title { min-height: 28px; padding-right: 67px; font-size: 14px; font-weight: 600; color: var(--ink); }
   #libraryList article strong { font-weight: 600; color: var(--ink); }
   .draft-marker { display: none; }
-  .shell:has(#draftState:not(:empty)) .draft-marker {
+  .shell:has(#draftState.dirty) .draft-marker {
     display: block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #f28a20;
   }
   #libraryList .caution:empty { display: none; }
@@ -271,3 +268,31 @@
 #closeDialog { width: min(94%, 610px); color: var(--ink); background: var(--surface); padding: 20px; border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; }
 #closeDialog::backdrop { background: #102c4673; }
 #closeDialog .tools { margin-top: 16px; flex-wrap: wrap; }
+
+@media screen {
+  .bar .brand { margin-right: auto; }
+  .tool-menu { position: relative; background: var(--surface); padding: 0; }
+  .tool-menu summary, .print-picker summary { list-style: none; font-weight: 600; padding: 9px 12px; }
+  .tool-menu summary { border: 1px solid var(--line); border-radius: 6px; }
+  .tool-menu > div {
+    position: absolute; z-index: 20; right: 0; top: 100%; padding: 6px;
+    background: var(--surface); border-radius: 8px; box-shadow: 0 5px 18px #12294230;
+  }
+  .tool-menu label { display: grid; width: 215px; margin: 10px 6px; gap: 4px; }
+  .tool-menu button { width: 100%; justify-content: start; border: 0; }
+  .tool-menu #reset { margin: 0; }
+  .print-picker { justify-self: end; padding: 0; max-width: 100%; }
+  .print-picker .report-tools { padding: 8px; flex-wrap: wrap; }
+  .workspace #newProject { margin-left: auto; width: 34px; padding: 0; }
+  .save-state { display: grid; gap: 3px; margin: 6px 4px; font-size: 12px; color: var(--muted); }
+  #libraryList .line-title { padding-right: 32px; }
+  #libraryList .line-actions { position: absolute; top: 0; right: 4px; }
+  #libraryList .line-actions summary { list-style: none; padding: 0 8px; text-align: right; }
+  #libraryList .line-actions[open] {
+    z-index: 2; background: var(--surface); box-shadow: 0 2px 12px #12294233;
+  }
+  #libraryList .line-actions button { padding-inline: 12px; }
+  .switch { flex-wrap: wrap; }
+  .filters:has(#compact:checked) :is(.search, #steelFilter) { display: none; }
+}
+@media print { .print-picker { display: none; } }
