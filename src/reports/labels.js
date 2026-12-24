@@ -1,5 +1,5 @@
 export const phases = {
-  liquid: 'Вода, жидкая фаза', vapor: 'Пар, газовая фаза', supercritical: 'Сверхкритическая среда',
+  liquid: 'Вода', vapor: 'Перегретый пар', supercritical: 'Сверхкритическая среда',
   satLiquid: 'Насыщенная вода', satSteam: 'Насыщенный пар',
 };
 

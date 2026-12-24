@@ -137,7 +137,7 @@ details small { display: block; margin-top: 8px; }
   margin-top: 8px;
   overflow-wrap: anywhere;
 }
-#autoSelect { margin-top: 12px; }
+
 #scheme { flex: none; width: min(41%, 340px); z-index: 1; }
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 14px 0; }
 .metrics div { padding: 0 clamp(12px, 1.6vw, 28px); overflow-wrap: anywhere; }

@@ -4,7 +4,6 @@ import { displayPressures } from '../reports/pressures.js';
 import { kelvinToCelsius } from '../units/temperature.js';
 import { number, mm, pipeSize } from './format.js';
 import { noFitLabels, thermalLabels, phases, velocityStatus, warningMessages } from '../reports/labels.js';
-import { steelLabel } from '../reports/ckti.js';
 import { stoMessage } from '../reports/sto.js';
 
 const byId = id => document.getElementById(id);
@@ -81,22 +80,6 @@ export function deviationLabel(result) {
   return velocityStatus(selected, result) + ' на ' + number(Math.abs(deviation.deltaMS), 3) + ' м/с' + percent;
 }
 
-function renderNearest(result) {
-  const target = byId('nearestSizes');
-  target.hidden = !result.indicators.noFit || Boolean(result.selected);
-  target.replaceChildren();
-  if (target.hidden) return;
-  for (const id of result.nearestPipeIds) {
-    const matches = result.rows.filter(item => item.pipeId === id);
-    const row = matches[0];
-    const grades = matches.map(steelLabel);
-    const line = document.createElement('div');
-    const steel = row.steel ? ' · ' + grades.join(' / ') : '';
-    line.textContent = pipeSize(row) + ' мм' + steel + ' · ' + number(row.velocityMS, 3) + ' м/с · ' + velocityStatus(row, result).toLowerCase();
-    target.append(line);
-  }
-}
-
 export function renderResult(result, values) {
   const { selected, state, diameterRange, selectionMode } = result;
   const manual = selectionMode === 'manual';
@@ -108,7 +91,6 @@ export function renderResult(result, values) {
   const { noFit, thermal } = result.indicators;
   title.textContent = blocked ? 'Подбор приостановлен' : selected ? pipeSize(selected)
     : noFitLabels[noFit] ?? 'Нет подходящего размера';
-  renderNearest(result);
   byId('velocity').closest('.badges').hidden = !selected;
   byId('scheme').style.visibility = selected ? 'visible' : 'hidden';
   byId('acceptance').hidden = !selected;

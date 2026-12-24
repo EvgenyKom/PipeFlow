@@ -67,7 +67,7 @@ export function initNodeFiles({ current, project, initial, adapter, accept, noti
     select.onchange = () => {
       error.hidden = true;
       const data = nodeDocument(project(), select.value);
-      info.textContent = 'Сохранённых линий — ' + data.pipelines.length + '. Черновик в файл не входит.';
+      info.textContent = 'Сохранённых трубопроводов — ' + data.pipelines.length + '. Черновик в файл не входит.';
       onApply(() => {
         const title = data.name.replace(/[^а-яёa-z0-9 _-]/gi, '_').slice(0, 80);
         downloadText(encode(data), 'application/octet-stream', 'PipeFlow-' + title + '.pfnode');
@@ -92,7 +92,7 @@ export function initNodeFiles({ current, project, initial, adapter, accept, noti
       const values = line.calculation.values;
       const notes = [];
       if (skipped.has(line)) notes.push('Совпадает, будет пропущена.');
-      if (conflicts.has(line)) notes.push('Имя совпадает. Обе линии сохранятся.');
+      if (conflicts.has(line)) notes.push('Имя совпадает. Оба трубопровода сохранятся.');
       if (differs(line.calculation, atmosphere)) notes.push('Атмосферное давление отличается от проекта — ' + values.atm + ' кПа.');
       if (level !== 'ok') notes.push(cells.at(-1));
       if (needsReview(level)) warnings++;
@@ -103,22 +103,22 @@ export function initNodeFiles({ current, project, initial, adapter, accept, noti
       }
     }
     byId('nodeReviewList').replaceChildren(...remarks);
-    byId('nodeReviewTitle').textContent = 'Подробности по линиям (' + remarks.length + ')';
+    byId('nodeReviewTitle').textContent = 'Подробности по трубопроводам (' + remarks.length + ')';
     review.hidden = !remarks.length;
     review.open = Boolean(plan.conflicts.length || warnings);
-    summary.textContent = (combining ? 'Добавится линий — ' + plan.added.length
+    summary.textContent = (combining ? 'Добавится трубопроводов — ' + plan.added.length
       + '. Пропущено совпадений — ' + plan.skipped.length + '.'
       : 'Новый узел «' + plan.name + '».')
       + (plan.conflicts.length ? ' Одинаковых имён — ' + plan.conflicts.length + '. Обе версии сохранятся.' : '')
       + (warnings ? ' Проверить после пересчёта — ' + warnings + '.' : '');
     error.hidden = !plan.exceedsLimit;
-    error.textContent = plan.exceedsLimit ? 'В проекте допускается до ' + maxLines + ' линий.' : '';
+    error.textContent = plan.exceedsLimit ? 'В проекте допускается до ' + maxLines + ' трубопроводов.' : '';
     apply.disabled = empty || plan.exceedsLimit;
     apply.textContent = combining ? 'Объединить' : plan.exists ? 'Создать копию' : 'Добавить узел';
     onApply(() => {
       const next = prepareNodeImport(current(), data, merge);
       accept(next, plan.name);
-      notice('Узел «' + plan.name + '». Добавлено линий — ' + plan.added.length + '. Сохраните проект в файл.');
+      notice('Узел «' + plan.name + '». Добавлено трубопроводов — ' + plan.added.length + '. Сохраните расчёт в файл.');
     });
   }
 
@@ -134,7 +134,7 @@ export function initNodeFiles({ current, project, initial, adapter, accept, noti
     open(true);
     const token = operation;
     const active = () => token === operation && dialog.open;
-    info.textContent = 'Проверка файла и пересчёт линий…';
+    info.textContent = 'Проверка файла и пересчёт трубопроводов…';
     try {
       const data = decodeFile(await readProjectText(file), initial);
       if (!active()) return;
@@ -145,8 +145,8 @@ export function initNodeFiles({ current, project, initial, adapter, accept, noti
         if (rows.length % 20 === 0) await new Promise(resolve => setTimeout(resolve, 0));
         if (!active()) return;
       }
-      info.textContent = 'Узел «' + data.name + '» → проект «' + project().name + '». Линий в файле — '
-        + rows.length + '. Черновик проекта и исходные давления линий сохранятся.';
+      info.textContent = 'Узел «' + data.name + '» → проект «' + project().name + '». Трубопроводов в файле — '
+        + rows.length + '. Черновик проекта и исходные давления трубопроводов сохранятся.';
       mode.onchange = () => preview(data, rows);
       preview(data, rows);
     } catch (reason) {

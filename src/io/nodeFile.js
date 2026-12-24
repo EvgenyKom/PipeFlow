@@ -52,7 +52,7 @@ export function planNodeImport(project, document, merge = false) {
 
 export function prepareNodeImport(state, document, merge = false) {
   const plan = planNodeImport(activeProject(state), document, merge);
-  requireValid(!plan.exceedsLimit, 'В проекте допускается до ' + maxLines + ' линий.');
+  requireValid(!plan.exceedsLimit, 'В проекте допускается до ' + maxLines + ' трубопроводов.');
   const next = structuredClone(state);
   if (merge && plan.exists && !plan.added.length) return next;
   const project = activeProject(next);

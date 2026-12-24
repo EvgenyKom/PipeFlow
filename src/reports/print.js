@@ -45,7 +45,7 @@ function printPage(report) {
   header.append(element('strong', 'PipeFlow'), element('h1', 'Предварительный подбор по скорости'));
   const groups = element('div');
   groups.className = 'print-fields';
-  groups.append(fields('Линия', report.identity), fields('Выбор трубы', report.selection),
+  groups.append(fields('Трубопровод', report.identity), fields('Выбор трубы', report.selection),
     fields('Исходные данные', report.inputs), fields('Расчётные величины', report.properties));
   const content = [header, element('p', 'Сформировано ' + new Date().toLocaleString('ru')), groups];
   for (const text of report.warnings) {
@@ -71,7 +71,7 @@ export function renderPrint(target, reports) {
     const footer = element('footer');
     const sources = new Set(reports.flatMap(report => report.limitations));
     const versions = new Set(reports.flatMap(report => report.versions.map(([key, value]) => key + ' ' + value)));
-    if (reports.length > 1) footer.append(element('strong', 'Источники и версии для всех линий проекта'));
+    if (reports.length > 1) footer.append(element('strong', 'Источники и версии для всех трубопроводов проекта'));
     footer.append(element('p', [...sources].join(' ')), element('p', [...versions].join(' · ')));
     pages.at(-1).append(footer);
   }

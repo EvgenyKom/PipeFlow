@@ -166,7 +166,7 @@ test('нет выбранного размера, но сохранены диа
 test.each(['=1+1', ' \t=1+1', '+42', '-20', '@значение'])('защита текстового поля %j без изменения отрицательного давления', async name => {
   const { values, result } = await calculate(cases[16].input, { name, pipeSystem: 'А; «Б» "В"' });
   const csv = reportCsv(createReport(result, values, { projectName: name }));
-  expect(csv).toContain(`"Название линии";"'${name}"`);
+  expect(csv).toContain(`"Название трубопровода";"'${name}"`);
   expect(csv).toContain('"Технологический узел";"А; «Б» ""В"""');
   expect(csv).toContain('"Давление (изб.), МПа";"-0,05"');
 });

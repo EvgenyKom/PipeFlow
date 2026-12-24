@@ -1,4 +1,4 @@
-import { ckti, cktiAuto, cktiRevision, isCkti, regimeById } from '../data/ckti.js';
+import { ckti, cktiRevision, cktiAuto, isCkti, regimeById } from '../data/ckti.js';
 import { regimeLabel } from '../reports/ckti.js';
 import { pressureFromPa, pressureToPa } from '../units/pressure.js';
 import { parseNumber } from '../projects/fields.js';
@@ -14,8 +14,8 @@ import { downloadText } from './download.js';
 import { number } from './format.js';
 
 const byId = id => document.getElementById(id);
-const headers = ['Узел', 'Линия', 'T, °C', 'G, т/ч', 'P изб.', 'D × s, мм', 'Сталь', 'V, м/с', 'Сортамент', 'Выбор', 'Замечания и сведения'];
-const status = { ok: 'Подобрано', warning: 'Проверить', blocked: 'Подбор недоступен', info: 'Сведения' };
+const headers = ['Узел', 'Трубопровод', 'T, °C', 'G, т/ч', 'P изб.', 'D × s, мм', 'Сталь', 'V, м/с', 'Сортамент', 'Выбор', 'Замечания'];
+const status = { ok: '', warning: 'Проверить', blocked: 'Подбор недоступен', info: 'Сведения' };
 const catalogColumn = headers.indexOf('Сортамент');
 
 export async function scheduleRow(line, adapter) {
@@ -44,7 +44,7 @@ export async function scheduleRow(line, adapter) {
       // Прежнее подтверждение выхода за ограничения не переносится в ведомость.
       if (result.sto.blocked || result.sto.excludedIds.includes(saved.pipeId)
           || (result.sto.excludedIds.length && saved.warnings.includes('STO_OVERRIDE'))) {
-        issues.push('Ограничения СТО. Откройте линию для проверки.');
+        issues.push('Ограничения СТО. Откройте трубопровод для проверки.');
       } else {
         if (!current.pipeId) issues.push('Без выбора');
         else if (!current.velocityAccepted && !current.warnings.includes('MANUAL_VELOCITY_OUT_OF_RANGE')) issues.push('Вне диапазона');
@@ -53,7 +53,7 @@ export async function scheduleRow(line, adapter) {
       }
     }
   } catch {
-    issues.push('Ошибка пересчёта. Откройте линию для проверки.');
+    issues.push('Ошибка пересчёта. Откройте трубопровод для проверки.');
   }
   const level = !summary ? 'blocked' : issues.length ? 'warning' : information.length ? 'info' : 'ok';
   const remarks = [status[level], issues.join(' ')];
@@ -94,7 +94,7 @@ export function scheduleCsv(project, rows) {
   return rowsCsv([['Проект', ...titles], ...rows.map(({ cells }) => [project.name, ...cells])]);
 }
 
-export function initSchedule(project, open, adapter, setUnit) {
+export function initSchedule(project, open, adapter, dirty, setUnit) {
   const dialog = byId('scheduleDialog');
   const search = byId('scheduleSearch');
   const issues = byId('issuesOnly');
@@ -114,8 +114,12 @@ export function initSchedule(project, open, adapter, setUnit) {
       .filter(({ cells, level }) => (!issues.checked || needsReview(level)) && cells.slice(0, 2).join(' ').toLowerCase().includes(term))
       .map(row => displayScheduleRow(row, unit.value));
     rows.sort((a, b) => compareRows(a, b, column, direction));
-    byId('scheduleName').textContent = project().name + ' · Пересчёт сохранённых линий · ' + rows.length + ' из ' + checked.length
-      + (rows.some(r => isCkti(r.line.calculation.values.catalog)) ? ' · ' + ckti.standard + '. ' + cktiRevision : '');
+    byId('scheduleTitle').textContent = 'Ведомость · ' + project().name;
+    byId('scheduleName').textContent = term || issues.checked
+      ? 'Показано ' + rows.length + ' из ' + checked.length : 'Трубопроводов — ' + checked.length;
+    byId('scheduleTitle').title = rows.some(r => isCkti(r.line.calculation.values.catalog))
+      ? ckti.standard + '. ' + cktiRevision : '';
+    byId('scheduleDraft').hidden = !dirty();
     byId('scheduleCsv').disabled = byId('schedulePrint').disabled = !rows.length;
     body.replaceChildren();
     for (const { line, cells, level, catalogTitle } of rows) {
@@ -124,6 +128,15 @@ export function initSchedule(project, open, adapter, setUnit) {
       row.dataset.level = level;
       cells.forEach((value, i) => {
         const cell = row.insertCell();
+        if (i === headers.length - 1 && level === 'ok') return;
+        if (i === headers.length - 1 && level === 'info') {
+          const info = document.createElement('details');
+          const summary = document.createElement('summary');
+          summary.textContent = 'ⓘ Сведения';
+          info.append(summary, value.replace(/^Сведения · /, ''));
+          cell.append(info);
+          return;
+        }
         if (i === 1) {
           const button = document.createElement('button');
           button.textContent = value || 'Без названия';
@@ -139,6 +152,7 @@ export function initSchedule(project, open, adapter, setUnit) {
   const header = byId('scheduleHead').insertRow();
   headers.forEach((label, index) => {
     const th = document.createElement('th');
+    if (index === column) th.setAttribute('aria-sort', 'ascending');
     const button = document.createElement('button');
     button.title = 'Сортировать по столбцу «' + label + '»';
     button.textContent = label;
@@ -167,7 +181,7 @@ export function initSchedule(project, open, adapter, setUnit) {
     dialog.showModal();
     const pending = [];
     for (const line of project().pipelines) {
-      byId('scheduleName').textContent = 'Пересчёт линий… ' + pending.length + ' из ' + project().pipelines.length;
+      byId('scheduleName').textContent = 'Пересчёт трубопроводов… ' + pending.length + ' из ' + project().pipelines.length;
       pending.push(await scheduleRow(line, adapter));
       if (pending.length % 25 === 0) await new Promise(resolve => setTimeout(resolve, 0));
       if (run !== generation || !dialog.open) return;

@@ -77,7 +77,7 @@ export function arrangeTree(state, source, target, copy = false) {
     throw new Error('Выберите технологический узел в том же проекте.');
   }
   if ((cross || copy) && to.pipelines.length + lines.length > maxLines) {
-    throw new Error('В проекте допускается до 1000 линий.');
+    throw new Error('В проекте допускается до 1000 трубопроводов.');
   }
   if (cross) {
     questions.push((copy ? 'Скопировать' : 'Перенести') + ' узел «' + source.node
@@ -94,7 +94,7 @@ export function arrangeTree(state, source, target, copy = false) {
     name = source.node;
     if (copy) name = copyName(name, to.nodeNames);
     if (cross && to.nodeNames.includes(name)) {
-      questions.push('Объединить одноимённые узлы «' + name + '»? Все линии сохранятся.');
+      questions.push('Объединить одноимённые узлы «' + name + '»? Все трубопроводы сохранятся.');
     } else {
       insert(to.nodeNames, name, target.node || null, target.after);
     }
@@ -123,7 +123,7 @@ export function arrangeTree(state, source, target, copy = false) {
     if (!copy && from.activePipeId === line.id) {
       if (cross) {
         if (!sameInput(findProject(state, source.project).draft, line.calculation)) {
-          questions.push('Перенесётся сохранённая линия. Правки останутся в исходном проекте как отдельный черновик.');
+          questions.push('Перенесётся сохранённый трубопровод. Правки останутся в исходном проекте как отдельный черновик.');
         }
         from.activePipeId = null;
       } else if (from.draft.values.pipeSystem.trim() === system(line)) {
@@ -139,8 +139,8 @@ export function arrangeTree(state, source, target, copy = false) {
   }
   if (duplicates.length) {
     questions.push(duplicates.length === 1
-      ? 'В месте назначения уже есть линия «' + duplicates[0] + '». Оставить обе?'
-      : 'Совпадений названий линий — ' + duplicates.length + '. Оставить все линии?');
+      ? 'В месте назначения уже есть трубопровод «' + duplicates[0] + '». Оставить оба?'
+      : 'Совпадений названий трубопроводов — ' + duplicates.length + '. Оставить все трубопроводы?');
   }
   return { next, questions };
 }

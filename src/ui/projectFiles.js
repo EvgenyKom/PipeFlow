@@ -23,9 +23,17 @@ export function initProjectFiles({ project, current, replace, remove, notice, in
   }
 
   function paint() {
-    const status = failed ? 'Ошибка записи' : !link ? 'Файл не подключён'
-      : !clean() ? 'Есть изменения' : link.handle ? 'Сохранено' : 'Открыт без прямой записи';
-    byId('diskState').textContent = (link?.name ?? 'Новый расчёт') + ' · ' + status;
+    const disk = byId('diskState');
+    const storage = byId('browserState').textContent;
+    const name = link?.name ?? 'Новый расчёт';
+    const changed = link && !clean();
+    disk.setAttribute('aria-label', name + '. ' + (failed ? 'Ошибка записи' : changed ? 'Есть изменения' : link?.handle ? 'Файл сохранён' : 'Нет прямой записи') + '. ' + storage);
+    disk.textContent = failed ? '⚠ Ошибка записи · ' + name
+      : storage === 'Только в памяти' ? '⚠ ' + name + ' · Нет автосохранения'
+      : !link ? '○ Новый расчёт · ' + (storage === 'Сохранено в браузере' ? 'Только в браузере' : storage)
+      : changed ? '● ' + name : link.handle ? '✓ ' + name : '○ ' + name + ' · Без прямой записи';
+    disk.parentElement.title = (changed ? 'Есть изменения в расчёте. ' : '') + storage
+      + '. Автосохранение в браузере не обновляет файл. Для записи нажмите Ctrl+S.';
   }
 
   function download(raw, name) {
@@ -54,7 +62,6 @@ export function initProjectFiles({ project, current, replace, remove, notice, in
       link = { handle, name: handle.name, raw, snapshot: raw };
       failed = false;
       if (!clean()) return notice('Файл записан. Остались новые изменения.', true);
-      notice('Расчёт сохранён · ' + handle.name);
       afterSave?.();
     } catch (error) {
       if (error.name === 'AbortError') return;
@@ -109,7 +116,7 @@ export function initProjectFiles({ project, current, replace, remove, notice, in
           return choose();
         }
         if (link?.handle && await handle.isSameEntry(link.handle)) {
-          return notice('Этот файл уже открыт. Чтобы перечитать его, сначала закройте расчёт.', true);
+          return notice('Этот файл уже открыт. Чтобы перечитать его, сначала создайте новый расчёт.', true);
         }
         file = await handle.getFile();
       }
@@ -131,12 +138,9 @@ export function initProjectFiles({ project, current, replace, remove, notice, in
   input.onchange = () => { if (input.files.length) open(input.files[0]); };
   byId('fileSave').onclick = () => save(false);
   byId('fileAs').onclick = () => save(true);
-  for (const id of ['fileNew', 'fileClose']) {
-    byId(id).onclick = () => {
-      if (!busy) switchTo(id === 'fileNew' ? 'Создать новый расчёт?' : 'Закрыть расчёт?',
-        workspace(newProject('Первый проект', initial)));
-    };
-  }
+  byId('fileNew').onclick = () => {
+    if (!busy) switchTo('Создать новый расчёт?', workspace(newProject('Первый проект', initial)));
+  };
   function removeProject() {
     if (!busy && confirm('Удалить проект «' + project().name + '» со всеми трубопроводами и черновиком из расчёта?')) remove();
   }

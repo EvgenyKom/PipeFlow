@@ -30,7 +30,7 @@ export async function createExampleProject(adapter) {
       const { request } = prepareRequest(project.draft.values);
       const result = request && await adapter.calculatePipeline(request);
       if (!result?.ok || result.sto.blocked || !result.selected?.velocityAccepted) {
-        throw new Error('Не удалось подобрать трубу для линии «' + line.name + '».');
+        throw new Error('Не удалось подобрать трубу для трубопровода «' + line.name + '».');
       }
       saveLine(project, result);
     }

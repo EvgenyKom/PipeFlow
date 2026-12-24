@@ -111,10 +111,10 @@ export function snapshot(result) {
 export function saveLine(project, result) {
   if (result?.sto?.blocked) throw new Error('Подбор приостановлен из-за ограничений СТО.');
   if (!result?.ok || !project.draft.values.name.trim()) {
-    throw new Error('Укажите название линии и исправьте ошибки расчёта.');
+    throw new Error('Укажите название трубопровода и исправьте ошибки расчёта.');
   }
   const old = activeLine(project);
-  if (!old && project.pipelines.length >= maxLines) throw new Error('В проекте уже 1000 линий.');
+  if (!old && project.pipelines.length >= maxLines) throw new Error('В проекте уже 1000 трубопроводов.');
   delete project.draft.referenceSummary;
   const line = {
     id: old?.id ?? newId(), updatedAt: timestamp(),
@@ -131,7 +131,7 @@ export function openLine(project, line) {
 }
 
 export function duplicateLine(project, source) {
-  if (project.pipelines.length >= maxLines) throw new Error('В проекте уже 1000 линий.');
+  if (project.pipelines.length >= maxLines) throw new Error('В проекте уже 1000 трубопроводов.');
   const copy = structuredClone(source);
   copy.id = newId();
   copy.updatedAt = timestamp();

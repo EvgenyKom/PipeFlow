@@ -170,7 +170,7 @@ test('перенос узла между проектами защищает ч�
   b.pipelines.push(structuredClone(activeLine(a)));
   const before = structuredClone(state);
   const { next, questions } = arrangeTree(state, node, other);
-  expect(questions.join(' ')).toMatch(/Перенести.*черновик.*Оставить обе/);
+  expect(questions.join(' ')).toMatch(/Перенести.*черновик.*Оставить оба/);
   const [from, to] = decodeWorkspace(encode(next)).projects;
   expect(from.activePipeId).toBeNull();
   expect(from.draft).toEqual({ ...a.draft, values: { ...a.draft.values, pipeSystem: '' } });

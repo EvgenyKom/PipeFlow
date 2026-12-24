@@ -51,10 +51,10 @@ export function initTransfers({ current, getResult, initial, replace, notice }) 
           + '?' + (duplicate ? ' Для совпадающих идентификаторов будут созданы независимые копии.' : '');
       } else if (incoming.application === 'pipeflow-library') {
         const added = activeProject(next).pipelines.length - target.pipelines.length;
-        if (!added) return notice('В реестре нет новых линий.');
-        question = 'Добавить в текущий проект линий — ' + added + '? Черновик сохранится.';
+        if (!added) return notice('В файле нет новых трубопроводов.');
+        question = 'Добавить в текущий проект трубопроводов — ' + added + '? Черновик сохранится.';
       } else {
-        question = 'Заменить текущий черновик трубопроводом из файла? Сохранённые линии останутся в проекте.';
+        question = 'Заменить текущий черновик трубопроводом из файла? Сохранённые трубопроводы останутся в проекте.';
       }
       if (!confirm(question)) return;
       replace(next);

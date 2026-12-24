@@ -11,8 +11,8 @@ export function formNotices(result) {
     .map(item => {
       if (item.code === 'PURPOSE_PHASE_MISMATCH') {
         if (result.state.phase === 'supercritical') return 'Проверьте назначение для сверхкритической среды.';
-        return result.state.region === 2 ? 'Выбрана линия воды. При заданных параметрах среда — пар.'
-          : 'Выбрана линия пара. При заданных параметрах среда — вода.';
+        return result.state.region === 2 ? 'Выбран трубопровод воды. При заданных параметрах среда — пар.'
+          : 'Выбран паропровод. При заданных параметрах среда — вода.';
       }
       if (item.code === 'MANUAL_PIPE_NOT_FOUND') return 'Прежний размер отсутствует. Показан автоподбор.';
       if (item.code === 'CKTI_STAR') return 'Уточните условия поставки стали со звёздочкой в справке.';

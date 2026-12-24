@@ -50,8 +50,13 @@ export function renderLibrary(project, open, remove, duplicate, addLine, manageN
   const collapsed = new Set([...list.querySelectorAll('details[data-system]:not([open])')]
     .filter(group => group.dataset.project === project.id).map(group => group.dataset.system));
   const groups = groupLines(project.pipelines, term, project.nodeNames, project.manualOrder);
+  const totals = new Map();
+  for (const line of project.pipelines) {
+    const node = line.calculation.values.pipeSystem.trim();
+    totals.set(node, (totals.get(node) ?? 0) + 1);
+  }
   list.replaceChildren();
-  if (!groups.length) list.textContent = term ? 'Линии не найдены.' : 'Создайте технологический узел или добавьте линию.';
+  if (!groups.length) list.textContent = term ? 'Трубопроводы не найдены.' : 'Создайте технологический узел или добавьте трубопровод.';
   for (const [system, lines] of groups) {
     const group = document.createElement('details');
     group.dataset.system = system;
@@ -64,12 +69,18 @@ export function renderLibrary(project, open, remove, duplicate, addLine, manageN
     const add = document.createElement('button');
     add.className = 'add-line';
     add.textContent = '＋';
-    add.title = 'Добавить линию · ' + heading.textContent;
+    add.title = 'Добавить трубопровод · ' + heading.textContent;
     add.setAttribute('aria-label', add.title);
     add.onclick = () => {
       group.open = true;
       addLine(system);
     };
+    const count = document.createElement('span');
+    count.className = 'node-count';
+    count.textContent = totals.get(system) ?? 0;
+    count.title = 'Сохранено трубопроводов — ' + count.textContent;
+    heading.append(count);
+    heading.title = 'Перетащите для перемещения · Ctrl для копии';
     const node = document.createElement('div');
     node.className = 'node';
     node.append(group, add);
@@ -127,12 +138,18 @@ function lineEntry(project, line, open, remove, duplicate, manageLine) {
   if (line.summary.legacy) title.append('Архив · ');
   const dimension = document.createElement(saved.pipeId ? 'strong' : 'span');
   dimension.textContent = size(saved.pipeId);
-  title.append(dimension, variantSummary(saved), velocityLabel(saved));
+  title.append(dimension);
+  const detail = document.createElement('span');
+  detail.textContent = variantSummary(saved) + velocityLabel(saved);
+  detail.className = info.className = 'line-detail';
+  title.append(detail);
   button.append(name, title, info, warnings);
   const actions = document.createElement('button');
   actions.className = 'line-actions';
   actions.textContent = '⋯';
   actions.setAttribute('aria-label', 'Действия с трубопроводом «' + values.name + '»');
+  actions.title = actions.getAttribute('aria-label');
+  button.title = [title.textContent, info.textContent, warnings.title, 'Перетащите для перемещения · Ctrl для копии'].filter(Boolean).join('\n');
   actions.onclick = () => manageLine(line, actions, () => duplicate(line), () => remove(line));
   row.append(button, actions);
   return row;
@@ -177,7 +194,7 @@ export function compareSaved(project, result, versions = []) {
     if (line.summary.warnings?.includes('STO_OVERRIDE') && !result.sto?.override) {
       messages.push('Подтверждение выхода за ограничения СТО сброшено.');
     }
-    messages.push((saved ? 'Сводка реестра · ' : 'Из файла · ') + summaryLabel(line.summary) + '.');
+    messages.push((saved ? 'Сохранено · ' : 'Из файла · ') + summaryLabel(line.summary) + '.');
     if (versionsChanged || line.summary.legacy) addVersion(line.summary);
     messages.push('Различаются следующие параметры — ' + changed.join(', ') + '.');
   }

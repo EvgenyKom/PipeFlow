@@ -127,7 +127,7 @@ function checkSummary(summary) {
     && summary.pressureAbsPa > 0 && summary.flowTH > 0 && typeof summary.velocityAccepted === 'boolean'
     && (summary.pipeId === null
       ? summary.velocityMS === null && !summary.velocityAccepted
-      : Number.isFinite(summary.velocityMS) && summary.velocityMS > 0), 'Некорректная сводка линии.');
+      : Number.isFinite(summary.velocityMS) && summary.velocityMS > 0), 'Некорректная сводка трубопровода.');
   requireValid(Array.isArray(summary.warnings) && summary.warnings.length <= 50);
   for (const code of summary.warnings) text(code, 100, true);
 }
@@ -166,7 +166,7 @@ function checkProject(project) {
   checkCalculation(project.draft);
   checkLines(project.pipelines);
   requireValid(project.activePipeId === null || project.pipelines.some(line => line.id === project.activePipeId),
-    'В проекте отсутствует активная линия.');
+    'В проекте отсутствует активный трубопровод.');
 }
 
 function checkLines(lines) {
@@ -192,7 +192,7 @@ export function checkDocument(data) {
       requireValid(data.name === data.name.trim(), 'Проверьте название узла.');
       checkLines(data.pipelines);
       requireValid(data.pipelines.every(line => line.calculation.values.pipeSystem.trim() === data.name),
-        'В файле есть линии из другого узла.');
+        'В файле есть трубопроводы из другого узла.');
       break;
     case 'pipeflow-library':
       shape(data, [...header, 'pipelines']);

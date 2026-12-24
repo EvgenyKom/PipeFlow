@@ -565,6 +565,10 @@ test('CSV ведомости содержит единый заголовок и
   const [header, data] = csv.split('\r\n');
   expect(header).toContain('"P изб., МПа";"D × s, мм"');
   expect(header).not.toContain('"Ед."');
+  expect(header).toContain('"Трубопровод"');
+  expect(header).toContain('"Замечания"');
+  expect(row.level).toBe('ok');
+  expect(row.cells.at(-1)).toBe('');
   expect(data.split(';')[5]).toBe('"0,392266"');
   expect(data).not.toContain('кгс/см²');
 });

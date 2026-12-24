@@ -1,3 +1,4 @@
+import './ui/hints.js';
 import './ui/styles/main.css';
 import './ui/styles/workspace.css';
 import './ui/styles/ckti.css';
@@ -54,7 +55,7 @@ const calculate = createCalculation(localApiAdapter, {
     renderCkti(response);
     const nearest = byId('withNearest');
     if (nearest.dataset.auto) {
-      if (nearest.checked) byId('onlyPass').checked = true;
+      nearest.checked = false;
       delete nearest.dataset.auto;
     }
     if (byId('onlyPass').checked && autoNearest(response)) {
@@ -76,16 +77,12 @@ const theme = byId('theme');
 const themeKey = 'pipeflow-theme';
 function applyTheme(dark) {
   document.documentElement.classList.toggle('dark', dark);
-  theme.setAttribute('aria-pressed', String(dark));
-  theme.querySelector('span').textContent = dark ? 'Светлая тема' : 'Тёмная тема';
-  theme.querySelector('path').setAttribute('d', dark
-    ? 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2'
-    : 'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z');
+  theme.value = dark ? 'dark' : 'light';
 }
 try { applyTheme(localStorage.getItem(themeKey) === 'dark'); }
 catch { applyTheme(false); }
-theme.onclick = () => {
-  const dark = !document.documentElement.classList.contains('dark');
+theme.onchange = () => {
+  const dark = theme.value === 'dark';
   applyTheme(dark);
   try { localStorage.setItem(themeKey, dark ? 'dark' : 'light'); }
   catch { /* В ограниченном режиме тема действует до закрытия страницы. */ }
@@ -128,9 +125,14 @@ byId('autoSelect').addEventListener('click', async () => {
   if (document.activeElement === document.body) document.querySelector('input[name=show]:checked').focus();
 });
 document.querySelector('.switch').addEventListener('change', () => {
+  byId('withNearest').checked = false;
   delete byId('withNearest').dataset.auto;
   renderTable(result);
 });
+byId('withNearest').onchange = () => {
+  delete byId('withNearest').dataset.auto;
+  renderTable(result);
+};
 byId('steelFilter').onchange = () => renderTable(result);
 byId('diameterFilter').addEventListener('input', () => renderTable(result));
 

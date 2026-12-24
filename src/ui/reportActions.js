@@ -31,9 +31,9 @@ export function initReportActions(getContext, adapter) {
     target.replaceChildren();
     status.hidden = true;
     print.disabled = !current;
-    const all = new Option('Все линии проекта (' + project.pipelines.length + ')', 'project');
+    const all = new Option('Все трубопроводы проекта (' + project.pipelines.length + ')', 'project');
     all.disabled = !project.pipelines.length;
-    scope.replaceChildren(new Option('Текущий расчёт', 'current'), all);
+    scope.replaceChildren(new Option('Текущий трубопровод', 'current'), all);
     project.pipelines.forEach(({ id, calculation }, i) => {
       const { name, pipeSystem } = calculation.values;
       scope.add(new Option((i + 1) + '. ' + [name, pipeSystem].filter(Boolean).join(' · '), 'line:' + id));
@@ -48,7 +48,7 @@ export function initReportActions(getContext, adapter) {
         return;
       }
       print.disabled = true;
-      notify('Подготовка сохранённых линий…');
+      notify('Подготовка сохранённых трубопроводов…');
       try {
         const reports = await savedReports(project, scope.value, adapter, printOverride.checked);
         if (token !== revision) return;
@@ -78,7 +78,7 @@ export function initReportActions(getContext, adapter) {
       if ([...scope.options].some(o => o.value === previous && !o.disabled)) {
         scope.value = previous;
         prepareSaved();
-      } else notify('Выбранная линия недоступна. Выбран текущий расчёт.');
+      } else notify('Выбранный трубопровод недоступен. Выбран текущий трубопровод.');
     }
   }
 
@@ -119,17 +119,19 @@ export function initReportActions(getContext, adapter) {
     if (schedule.open) {
       const table = schedule.querySelector('table').cloneNode(true);
       table.querySelector('.schedule-pressure').replaceWith(pressureHeading(byId('schedulePressureUnit').value));
+      for (const info of table.querySelectorAll('details')) info.open = true;
       for (const button of table.querySelectorAll('button')) button.replaceWith(button.textContent);
       for (const item of table.querySelectorAll('[id]')) item.removeAttribute('id');
       const heading = document.createElement('h2');
-      heading.textContent = 'Ведомость · ' + document.getElementById('scheduleName').textContent;
+      heading.textContent = byId('scheduleTitle').textContent + ' · ' + byId('scheduleName').textContent;
+      if (byId('scheduleTitle').title) heading.append(' · ' + byId('scheduleTitle').title);
       table.className = 'schedule-print';
       target.replaceChildren(heading, table);
       return true;
     }
     target.textContent = 'Для печати исправьте ошибки и дождитесь завершения расчёта.';
     if (print.disabled) {
-      if (scope.value !== 'current') target.textContent = 'Отчёт по сохранённым линиям не готов.';
+      if (scope.value !== 'current') target.textContent = 'Отчёт по сохранённым трубопроводам не готов.';
       return false;
     }
     try {
@@ -142,6 +144,16 @@ export function initReportActions(getContext, adapter) {
     }
   }
 
+  const picker = print.closest('details');
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && picker.open) {
+      picker.open = false;
+      picker.querySelector('summary').focus();
+    }
+  });
+  document.addEventListener('click', event => {
+    if (!picker.contains(event.target) && !printLimits.contains(event.target)) picker.open = false;
+  });
   print.onclick = () => { if (preparePrint()) window.print(); };
   window.addEventListener('beforeprint', preparePrint);
   window.addEventListener('afterprint', () => target.replaceChildren());

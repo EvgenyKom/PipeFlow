@@ -1,3 +1,4 @@
+import example from '../data/exampleProject.json' with { type: 'json' };
 import { isCkti } from '../data/ckti.js';
 import { editTreeName, showTreeMenu } from './treeMenu.js';
 import { arrangeTree, copyName, renamePipeline } from '../projects/tree.js';
@@ -42,10 +43,11 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
   const unit = byId('defaultUnit');
   unit.replaceChildren(...Array.from(byId('unit').options, option => option.cloneNode(true)));
   function applyDefaults() {
+    byId('projectTree').classList.toggle('compact-tree', byId('treeView').value === 'compact');
     blank.values.pressure = convertPressureInput(initial.values.pressure, initial.values.unit, unit.value);
     blank.values.unit = unit.value;
   }
-  for (const select of [unit, byId('defaultView')]) {
+  for (const select of [unit, byId('defaultView'), byId('treeView')]) {
     const key = 'pipeflow-' + select.id;
     try {
       const value = localStorage.getItem(key);
@@ -71,6 +73,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     storageError = error;
     byId('browserState').textContent = error ? 'Только в памяти' : 'Сохранено в браузере';
     byId('backupNow').hidden = !error;
+    projectFiles.paint();
     message('storageWarning', error && error + ' Изменения только в памяти. ' + advice);
   }
   function flush() {
@@ -84,7 +87,6 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       return;
     }
     storageStatus(store.save(state));
-    projectFiles.paint();
 
   }
   function persist(immediate = false, touch = true) {
@@ -126,12 +128,13 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     const save = byId('savePipe');
     save.disabled = !result;
     save.hidden = Boolean(line && !isDirty && !copy && !comparison.missing);
-    save.textContent = copy ? 'Сохранить копию' : line ? 'Обновить линию' : 'Сохранить линию';
+    save.textContent = copy ? 'Сохранить копию' : line ? 'Сохранить изменения' : 'Добавить в проект';
     byId('draftState').classList.toggle('dirty', Boolean(line && isDirty));
-    byId('draftState').textContent = !line ? 'Черновик линии' : isDirty ? 'Линия изменена · в дереве сохранённая версия' : 'Линия сохранена в проекте';
+    byId('draftState').textContent = !line ? 'Новый' : isDirty ? 'Изменено' : '';
+    byId('draftState').title = !line ? 'Трубопровод ещё не добавлен в проект' : 'В дереве и ведомости отображаются сохранённые параметры.';
     byId('discard').hidden = !line || !isDirty;
     if (differs(project().draft, projectAtmosphere(project()))) {
-      comparison.messages.push('Использовано атмосферное давление линии ' + project().draft.values.atm
+      comparison.messages.push('Использовано атмосферное давление трубопровода ' + project().draft.values.atm
         + ' кПа. В проекте задано ' + projectAtmosphere(project()).value + ' кПа.');
     }
     const { messages } = comparison;
@@ -154,7 +157,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     const draft = project().draft;
     const values = read();
     byId('name').setCustomValidity('');
-    // Открытие старой линии не должно создавать правку только из-за единицы на экране.
+    // Открытие старого трубопровода не должно создавать правку только из-за единицы на экране.
     if (draft.values.unit === 'kpa' && values.unit === 'mpa'
         && values.pressure === displayGauge(draft.values).pressure) {
       values.unit = 'kpa';
@@ -192,13 +195,13 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
   }
 
   function allowDiscard() {
-    return !dirty() || confirm('Заменить текущий черновик? Изменения, не внесённые в реестр, будут потеряны.');
+    return !dirty() || confirm('Заменить текущий черновик? Изменения, не внесённые в проект, будут потеряны.');
   }
 
   function list() {
     const current = project();
     renderLibrary(current, selectLine, line => {
-      if (!confirm('Удалить из реестра линию «' + line.calculation.values.name + '»?')) return;
+      if (!confirm('Удалить из проекта трубопровод «' + line.calculation.values.name + '»?')) return;
       deleteLine(current, line.id);
       persist(true);
       refresh();
@@ -237,7 +240,6 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
         return;
       }
       activate();
-      notice('Копия линии добавлена в реестр проекта.');
     }, startLine, manageNode, manageLine);
     byId('showActive').hidden = !current.activePipeId || !!byId('libraryList').querySelector('.active');
   }
@@ -259,7 +261,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     activate();
     return true;
   }
-  initSchedule(project, selectLine, adapter, unit => {
+  initSchedule(project, selectLine, adapter, dirty, unit => {
     project().schedulePressureUnit = unit;
     persist(true);
   });
@@ -286,6 +288,8 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       button.prepend(document.querySelector('.line-path > .icon').cloneNode(true));
       const count = document.createElement('span');
       count.textContent = item.pipelines.length;
+      count.title = 'Сохранено трубопроводов — ' + item.pipelines.length;
+      button.title = [item.object, item.comment, 'Перетащите для перемещения · Ctrl для копии'].filter(Boolean).join(' · ');
       button.append(count);
       if (current) {
         button.setAttribute('aria-current', 'true');
@@ -327,7 +331,9 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       }
     }
     projectFiles.paint();
-    byId('projectDescription').textContent = [project().object, project().comment].filter(Boolean).join(' · ');
+    const description = byId('projectDescription');
+    description.hidden = project().comment !== example.comment;
+    description.textContent = description.hidden ? '' : 'Учебный проект';
     list();
   }
 
@@ -339,6 +345,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     byId('diameterFilter').value = '';
     byId('steelFilter').value = '';
     byId(byId('defaultView').value).checked = true;
+    byId('withNearest').checked = false;
     byId('librarySearch').value = '';
     notice('');
     sync();
@@ -364,7 +371,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     newDraft({ ...blank, values: { ...blank.values, pipeSystem: node } });
     byId('name').select();
   }
-  byId('newPipe').onclick = () => startLine(project().draft.values.pipeSystem.trim());
+  byId('newPipe').onclick = () => startLine('');
 
   function applyTreeChange(next) {
     encode(next);
@@ -487,14 +494,11 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       .find(group => group.dataset.system === name);
     added?.parentElement.querySelector('.add-line')?.focus();
   };
-  byId('reset').onclick = () => {
-    if (confirm('Заменить текущий черновик исходным примером?')) newDraft(initial);
-  };
 
   byId('savePipe').onclick = () => {
     if (!result) return;
     if (!project().draft.values.name.trim()) {
-      byId('name').setCustomValidity('Введите название линии.');
+      byId('name').setCustomValidity('Введите название трубопровода.');
       byId('name').reportValidity();
       byId('name').focus();
       return;
@@ -505,10 +509,10 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     const questions = [];
     if (current.pipelines.some(p => p.id !== current.activePipeId && p.calculation.values.name.trim() === current.draft.values.name.trim()
         && p.calculation.values.pipeSystem.trim() === current.draft.values.pipeSystem.trim())) {
-      questions.push('В этом узле уже есть линия с таким названием. Продолжить?');
+      questions.push('В этом узле уже есть трубопровод с таким названием. Продолжить?');
     }
     if (!line && comparison.mismatch) questions.push('Результат отличается от файла. Сохранить текущий пересчёт?');
-    if (copy) questions.push('Исходная сводка останется в реестре. Создать отдельную линию с пересчётом?');
+    if (copy) questions.push('Исходная сводка останется в проекте. Создать отдельный трубопровод с пересчётом?');
     if (comparison.missing) questions.push('Заменить отсутствующий размер результатом автоподбора?');
     if (!result.selected?.velocityAccepted) questions.push('Нет подходящего выбора по скорости. Сохранить с предупреждением?');
     if (questions.length && !confirm(questions.join('\n'))) return;
@@ -527,7 +531,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       refresh();
       if (comparison.missing) recalculate(null);
       else showDraft(result);
-      notice(copy ? 'Пересчёт добавлен отдельной линией. Исходная запись сохранена.' : 'Линия записана в реестр проекта.');
+      if (copy) notice('Пересчёт добавлен отдельным трубопроводом. Исходная запись сохранена.');
     } catch (error) {
       notice(error.message, true);
     }
@@ -564,7 +568,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     applyAll.checked = false;
     applyAll.parentElement.hidden = !mixed;
     byId('atmAdvice').textContent = create ? '' : (mixed ? 'Есть значения, отличные от давления проекта. ' : '')
-      + 'При смене давления линии будут пересчитаны после подтверждения. Архивные записи сохранят исходное давление.';
+      + 'При смене давления трубопроводы будут пересчитаны после подтверждения. Архивные записи сохранят исходное давление.';
     message('projectError', '');
     dialog.showModal();
   }
@@ -599,11 +603,11 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
         const lines = [
           'Применить атмосферное давление ' + atm.value + ' МПа к проекту?',
           'Избыточное давление останется прежним. Могут измениться плотность, скорость и типоразмер.',
-          'Сохранённых линий к пересчёту — ' + count + '. Черновик сохранит остальные параметры.',
+          'Сохранённых трубопроводов к пересчёту — ' + count + '. Черновик сохранит остальные параметры.',
         ];
-        if (archives) lines.push('Архивных линий без изменений — ' + archives + '.');
+        if (archives) lines.push('Архивных трубопроводов без изменений — ' + archives + '.');
         if (count && count <= 8) {
-          lines.push('Линии — ' + current.pipelines.filter(line => !line.summary.legacy && differs(line.calculation, setting))
+          lines.push('Трубопроводы — ' + current.pipelines.filter(line => !line.summary.legacy && differs(line.calculation, setting))
             .map(line => line.calculation.values.name).join(', ') + '.');
         }
         if (changes.length) lines.push(...changes);
@@ -651,7 +655,6 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       }
       recalculate();
       persist(true, false);
-      notice(copy ? 'Копия добавлена.' : 'Положение в дереве изменено.');
       return true;
     } catch (error) {
       notice(error.message, true);

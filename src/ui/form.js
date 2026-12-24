@@ -157,7 +157,7 @@ export function initForm(form) {
     note.hidden = !previousRange && !manual;
     if (note.hidden) return;
     const pair = previousRange ?? [decimal(purpose.minMS), decimal(purpose.maxMS)];
-    form.querySelector('#rangeStatus').textContent = previousRange ? 'Скорости по назначению' : 'Скорости заданы вручную';
+    form.querySelector('#rangeStatus').textContent = previousRange ? 'Скорости по назначению' : 'Диапазон задан вручную';
     restore.textContent = (previousRange ? 'Вернуть прежние ' : 'Вернуть ') + pair.join('–') + ' м/с';
     restore.onclick = () => {
       setRange(...pair);

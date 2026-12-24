@@ -54,7 +54,7 @@ export function createReport(result, values, context = {}) {
   const limitSource = manualLimits ? 'Заданы пользователем' : purpose.hint;
   const identity = [
     ['Проект', context.projectName || '—'], ['Объект', context.object || '—'],
-    ['Технологический узел', values.pipeSystem || '—'], ['Название линии', values.name || 'Трубопровод'],
+    ['Технологический узел', values.pipeSystem || '—'], ['Название трубопровода', values.name || 'Трубопровод'],
   ];
   const pressure = displayPressures(values, state.pressureAbsPa);
   const inputs = [

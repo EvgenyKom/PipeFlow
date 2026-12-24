@@ -14,12 +14,12 @@ export class PrintConfirmation extends Error {
 export async function savedReports(project, scope, adapter, allowOutside = false) {
   const lines = scope === 'project' ? project.pipelines
     : project.pipelines.filter(line => 'line:' + line.id === scope);
-  if (!lines.length) throw new Error('В проекте нет выбранных линий.');
+  if (!lines.length) throw new Error('В проекте нет выбранных трубопроводов.');
   const reports = [];
   const reasons = [];
   for (const line of lines) {
     const { values, manualPipeId } = line.calculation;
-    const prefix = 'Линия «' + values.name + '». ';
+    const prefix = 'Трубопровод «' + values.name + '». ';
     const { request, errors } = prepareRequest(values, line.calculation.manualVariantId ?? manualPipeId);
     let result = errors ? null : await adapter.calculatePipeline(request);
     if (!result?.ok) throw new Error(prefix + 'Проверьте исходные данные перед печатью.');

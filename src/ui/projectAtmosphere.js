@@ -12,7 +12,7 @@ async function calculate(calculation, adapter) {
   const { values, manualPipeId } = calculation;
   const { request, errors } = prepareRequest(values, calculation.manualVariantId ?? manualPipeId);
   const result = errors ? { errors } : await adapter.calculatePipeline(request);
-  const prefix = 'Линия «' + values.name + '». ';
+  const prefix = 'Трубопровод «' + values.name + '». ';
   if (!result.ok) throw new Error(prefix + describe(result.errors[0]));
   if (result.sto.blocked || result.sto.override) {
     throw new Error(prefix + 'Требуется отдельная проверка ограничений СТО. Групповой пересчёт отменён.');
@@ -45,7 +45,7 @@ export async function prepareAtmosphere(project, atmosphere, adapter) {
     if (!differs(previous, atmosphere)) continue;
     const before = await calculate(previous, adapter);
     if (differences({ ...line, calculation: previous }, before).length) {
-      throw new Error('Линия «' + previous.values.name + '». Сводка отличается от пересчёта. Проверьте линию отдельно.');
+      throw new Error('Трубопровод «' + previous.values.name + '». Сводка отличается от пересчёта. Проверьте трубопровод отдельно.');
     }
     const result = await calculate(line.calculation, adapter);
     const next = snapshot(result);
