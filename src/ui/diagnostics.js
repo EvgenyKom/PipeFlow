@@ -77,8 +77,9 @@ function showError(input, message) {
 export function diagnostics(target, items, form) {
   target.replaceChildren();
   for (const item of items) {
-    const input = form?.elements.namedItem(inputIds[item.field] ?? item.field);
-    const message = describe(item);
+    const id = inputIds[item.field] ?? item.field;
+    const input = form?.elements.namedItem(item.label ? 'mode-' + item.index + '-' + id : id);
+    const message = (item.label ? item.label + ' — ' : '') + describe(item);
     if (input && fieldCodes.has(item.code) && input.type !== 'hidden' && !input.disabled && form.contains(input)) {
       const hint = item.code === 'INVALID_VELOCITY_RANGE' ? 'Минимум выше максимума.'
         : item.code === 'INVALID_NUMBER' ? 'Введите число.'

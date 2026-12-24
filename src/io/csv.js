@@ -23,8 +23,8 @@ export function reportCsv(report) {
     ...report.comparison.map(message => ['Сравнение', message]),
     ...report.information.map(message => ['Сведения', message]),
     ...report.limitations.map(message => ['Источник', message]),
-    ['Проверено типоразмеров', report.rows.length], [], columns,
-    ...report.rows.map(row => row.cells),
+    ['Проверено типоразмеров', report.rows.length], [], [...columns, ...(report.extraColumns ?? [])],
+    ...report.rows.map(row => [...row.cells, ...(row.extra ?? [])]),
   ];
   return rowsCsv(rows);
 }

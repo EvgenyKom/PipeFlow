@@ -4,7 +4,8 @@ import { pressureFromPa, pressureToPa } from '../units/pressure.js';
 import { parseNumber } from '../projects/fields.js';
 import { differences, priorValues } from '../projects/comparison.js';
 import { scheduleUnit, scheduleUnits, snapshot } from '../projects/workspace.js';
-import { prepareRequest } from './form.js';
+import { calculateModes } from './operatingModes.js';
+import { modeTitle } from '../projects/modes.js';
 import { describe } from './diagnostics.js';
 import { displayGauge } from '../reports/pressures.js';
 import { pressureUnits } from '../reports/labels.js';
@@ -19,7 +20,26 @@ const status = { ok: '', warning: 'Проверить', blocked: 'Подбор �
 const catalogColumn = headers.indexOf('Сортамент');
 
 export async function scheduleRow(line, adapter) {
-  const { values, manualPipeId } = line.calculation;
+  let result;
+  try {
+    result = await calculateModes(adapter, line.calculation);
+  } catch {
+    result = { ok: false, errors: [] };
+  }
+  if (!line.calculation.operatingModes) return makeRow(line, result);
+  const group = line.calculation.operatingModes.map((input, i) => {
+    const primary = i === line.calculation.primaryIndex;
+    const mode = result.modes?.[i] ?? result;
+    const values = { ...line.calculation.values, ...input };
+    const source = { calculation: { ...line.calculation, values }, summary: line.summary.modes[i] };
+    const row = makeRow(source, { ...mode, selectionMode: result.selectionMode });
+    return { ...row, line, modeName: modeTitle({ ...input, primary }) };
+  });
+  return { ...group[line.calculation.primaryIndex], group };
+}
+
+function makeRow(line, result) {
+  const { values } = line.calculation;
   const v = displayGauge(values);
   const pressure = parseNumber(v.pressure);
   const issues = [];
@@ -29,10 +49,8 @@ export async function scheduleRow(line, adapter) {
   try {
     const gauge = parseNumber(values.pressure);
     if (Number.isFinite(gauge)) pressurePa = pressureToPa(gauge, values.unit);
-    const { request, errors } = prepareRequest(values, line.calculation.manualVariantId ?? manualPipeId);
-    const result = request && await adapter.calculatePipeline(request);
     if (!result?.ok) {
-      issues.push('Ошибка пересчёта.', ...(errors ?? result?.errors ?? []).map(describe));
+      issues.push('Ошибка пересчёта.', ...(result?.errors ?? []).map(error => (error.label ? error.label + ' — ' : '') + describe(error)));
     } else {
       const saved = priorValues(line.summary);
       const changes = differences(line, result);
@@ -47,7 +65,7 @@ export async function scheduleRow(line, adapter) {
         issues.push('Ограничения СТО. Откройте трубопровод для проверки.');
       } else {
         if (!current.pipeId) issues.push('Без выбора');
-        else if (!current.velocityAccepted && !current.warnings.includes('MANUAL_VELOCITY_OUT_OF_RANGE')) issues.push('Вне диапазона');
+        else if (!current.velocityAccepted && !current.warnings.some(code => code.endsWith('VELOCITY_OUT_OF_RANGE'))) issues.push('Вне диапазона');
         if (current.pipeId) mode = result.selectionMode === 'manual' ? 'Вручную' : 'Авто';
         summary = current;
       }
@@ -91,7 +109,13 @@ export function pressureHeading(unit) {
 export function scheduleCsv(project, rows) {
   const titles = [...headers];
   titles[4] = pressureHeading(scheduleUnit(project));
-  return rowsCsv([['Проект', ...titles], ...rows.map(({ cells }) => [project.name, ...cells])]);
+  const multi = project.pipelines?.some(line => line.calculation.operatingModes) || rows.some(row => row.modeName || row.group);
+  if (multi) titles.splice(2, 0, 'Режим');
+  return rowsCsv([['Проект', ...titles], ...rows.flatMap(row => row.group ?? [row]).map(({ cells, modeName }) => {
+    const data = [...cells];
+    if (multi) data.splice(2, 0, modeName ?? '');
+    return [project.name, ...data];
+  })]);
 }
 
 export function initSchedule(project, open, adapter, dirty, setUnit) {
@@ -110,23 +134,26 @@ export function initSchedule(project, open, adapter, dirty, setUnit) {
   let column = 0, direction = 1, rows = [], checked = [], generation = 0;
   function render() {
     const term = search.value.trim().toLowerCase();
-    rows = checked
-      .filter(({ cells, level }) => (!issues.checked || needsReview(level)) && cells.slice(0, 2).join(' ').toLowerCase().includes(term))
-      .map(row => displayScheduleRow(row, unit.value));
-    rows.sort((a, b) => compareRows(a, b, column, direction));
+    const multi = checked.some(row => row.group);
+    modeHeader.hidden = !multi;
+    const groups = checked.filter(row => (!issues.checked || (row.group ?? [row]).some(r => needsReview(r.level)))
+      && row.cells.slice(0, 2).join(' ').toLowerCase().includes(term));
+    groups.sort((a, b) => compareRows(a, b, column, direction));
+    rows = groups.flatMap(row => row.group ?? [row]).map(row => displayScheduleRow(row, unit.value));
     byId('scheduleTitle').textContent = 'Ведомость · ' + project().name;
     byId('scheduleName').textContent = term || issues.checked
-      ? 'Показано ' + rows.length + ' из ' + checked.length : 'Трубопроводов — ' + checked.length;
+      ? 'Показано ' + groups.length + ' из ' + checked.length : 'Трубопроводов — ' + checked.length;
     byId('scheduleTitle').title = rows.some(r => isCkti(r.line.calculation.values.catalog))
       ? ckti.standard + '. ' + cktiRevision : '';
     byId('scheduleDraft').hidden = !dirty();
     byId('scheduleCsv').disabled = byId('schedulePrint').disabled = !rows.length;
     body.replaceChildren();
-    for (const { line, cells, level, catalogTitle } of rows) {
+    for (const { line, cells, level, catalogTitle, modeName } of rows) {
       const row = body.insertRow();
       row.classList.toggle('issue', needsReview(level));
       row.dataset.level = level;
       cells.forEach((value, i) => {
+        if (multi && i === 2) row.insertCell().textContent = modeName ?? '—';
         const cell = row.insertCell();
         if (i === headers.length - 1 && level === 'ok') return;
         if (i === headers.length - 1 && level === 'info') {
@@ -172,6 +199,9 @@ export function initSchedule(project, open, adapter, dirty, setUnit) {
     } else th.append(button);
     header.append(th);
   });
+  const modeHeader = document.createElement('th');
+  modeHeader.textContent = 'Режим';
+  header.cells[2].before(modeHeader);
   search.oninput = issues.onchange = render;
   byId('schedule').onclick = async () => {
     const run = ++generation;

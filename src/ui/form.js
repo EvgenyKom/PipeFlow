@@ -76,7 +76,7 @@ export function restrictDecimalInput(field) {
     if (!raw) return;
     const clean = raw.trim().replace(/^(-?\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?)$/, s => s.replace(/\s/g, ''));
     const next = field.value.slice(0, field.selectionStart) + clean + field.value.slice(field.selectionEnd);
-    if (!validDecimalEdit(field.id, next) || next.length > maxFieldLength) {
+    if (!validDecimalEdit(field.dataset?.field ?? field.id, next) || next.length > maxFieldLength) {
       event.preventDefault();
       rejected();
     } else if (clean !== raw) {
@@ -90,13 +90,13 @@ export function restrictDecimalInput(field) {
     previous = { value, start, end };
     if (!event.inputType.startsWith('insert') || event.data == null) return;
     const next = value.slice(0, start) + event.data + value.slice(end);
-    if (!validDecimalEdit(field.id, next)) { event.preventDefault(); rejected(); }
+    if (!validDecimalEdit(field.dataset?.field ?? field.id, next)) { event.preventDefault(); rejected(); }
   });
 
   // При вставке и вводе с экранной клавиатуры beforeinput иногда нельзя отменить.
   field.addEventListener('input', event => {
     const before = previous;
-    if (!event.inputType?.startsWith('insert') || validDecimalEdit(field.id, field.value)) {
+    if (!event.inputType?.startsWith('insert') || validDecimalEdit(field.dataset?.field ?? field.id, field.value)) {
       document.getElementById('inputWarning').hidden = true;
       previous = { value: field.value };
       return;

@@ -3,7 +3,7 @@ import catalog from '../data/catalogs/sto-747-2014.json' with { type: 'json' };
 import velocities from '../data/velocities.json' with { type: 'json' };
 import { checkObject } from '../validation/fields.js';
 import { maxLines, maxProjects, scheduleUnits } from '../projects/workspace.js';
-import { maxFieldLength, valueFields, parseNumber } from '../projects/fields.js';
+import { modeFields, maxFieldLength, valueFields, parseNumber } from '../projects/fields.js';
 const catalogIds = new Set([catalog.id, ...catalog.tables.map(item => item.id)]);
 const purposes = new Set(velocities.purposes.map(item => item.id));
 
@@ -38,7 +38,7 @@ export function collection(items, limit) {
 
 // Черновик допускает незавершённый числовой ввод. Расчёт проверяет API при открытии.
 export function checkCalculation(item) {
-  shape(item, ['values', 'manualPipeId', 'atmLocked'], ['original', 'referenceSummary', 'manualVariantId']);
+  shape(item, ['values', 'manualPipeId', 'atmLocked'], ['original', 'referenceSummary', 'manualVariantId', 'operatingModes', 'primaryIndex']);
   if (Object.hasOwn(item, 'referenceSummary')) {
     checkSummary(item.referenceSummary);
     requireValid(!item.referenceSummary.legacy);
@@ -46,6 +46,21 @@ export function checkCalculation(item) {
   if (Object.hasOwn(item, 'original')) checkOriginal(item.original);
   const v = item.values;
   shape(v, valueFields);
+  if ('operatingModes' in item || 'primaryIndex' in item) {
+    const { operatingModes: modes, primaryIndex } = item;
+    requireValid(Array.isArray(modes) && modes.length >= 2 && modes.length <= 3
+      && Number.isInteger(primaryIndex) && modes[primaryIndex], 'Проверьте число режимов и основной режим.');
+    const labels = new Set();
+    for (const mode of modes) {
+      shape(mode, ['label', ...modeFields]);
+      text(mode.label, 60, true);
+      labels.add(mode.label.trim().toLowerCase());
+      for (const key of modeFields) text(mode[key], maxFieldLength);
+      requireValid(['pt', 'satSteam', 'satLiquid'].includes(mode.mode));
+    }
+    requireValid(labels.size === modes.length && modeFields.every(key => v[key] === modes[primaryIndex][key]),
+      'Повторяются названия или не совпадают параметры основного режима.');
+  }
   for (const key of valueFields) {
     requireValid(typeof v[key] === 'string' && v[key].length <= maxFieldLength,
       'Поля расчёта должны быть строками до ' + maxFieldLength + ' символов.');
@@ -83,6 +98,7 @@ function validSize(pair) {
 }
 
 function checkRegime(calculation, summary) {
+  requireValid(calculation.operatingModes?.length === summary.modes?.length);
   const catalog = calculation.values.catalog;
   requireValid(isCkti(catalog) === Boolean(summary.ckti), 'Сортамент и сводка не согласованы.');
   if (!summary.ckti) return;
@@ -91,7 +107,7 @@ function checkRegime(calculation, summary) {
   if (calculation.manualVariantId) requireValid(variantId === calculation.manualVariantId);
 }
 
-function checkSummary(summary) {
+function checkSummary(summary, nested = false) {
   if (summary?.legacy) {
     shape(summary, ['legacy']);
     const old = summary.legacy;
@@ -107,7 +123,15 @@ function checkSummary(summary) {
   }
   const versions = ['methodVersion', 'thermoVersion', 'catalogVersion', 'apiVersion'];
   shape(summary, ['temperatureC', 'pressureAbsPa', 'flowTH', 'phase', 'pipeId', 'velocityMS',
-    'velocityAccepted', 'warnings', ...versions], ['stoVersion', 'ckti']);
+    'velocityAccepted', 'warnings', ...versions], nested ? ['stoVersion', 'ckti'] : ['stoVersion', 'ckti', 'modes']);
+  if ('modes' in summary) {
+    requireValid(Array.isArray(summary.modes) && [2, 3].includes(summary.modes.length));
+    for (const mode of summary.modes) {
+      checkSummary(mode, true);
+      requireValid(!mode.legacy && mode.pipeId === summary.pipeId
+        && mode.ckti?.variantId === summary.ckti?.variantId && mode.ckti?.regimeId === summary.ckti?.regimeId);
+    }
+  }
   if (Object.hasOwn(summary, 'ckti')) {
     shape(summary.ckti, ['regimeId', 'variantId', 'steel']);
     const { regimeId, variantId, steel } = summary.ckti;

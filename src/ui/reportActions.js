@@ -83,7 +83,7 @@ export function initReportActions(getContext, adapter) {
   }
 
   function setResult(result, values) {
-    current = result?.ok && !result.sto?.blocked ? { result, values } : null;
+    current = result?.ok && !result.sto?.blocked && !result.modeBlocked ? { result, values } : null;
     csv.disabled = !current;
     if (scope.value === 'current') {
       print.disabled = !current;
@@ -118,6 +118,7 @@ export function initReportActions(getContext, adapter) {
     const schedule = document.getElementById('scheduleDialog');
     if (schedule.open) {
       const table = schedule.querySelector('table').cloneNode(true);
+      table.querySelector('th[hidden]')?.remove();
       table.querySelector('.schedule-pressure').replaceWith(pressureHeading(byId('schedulePressureUnit').value));
       for (const info of table.querySelectorAll('details')) info.open = true;
       for (const button of table.querySelectorAll('button')) button.replaceWith(button.textContent);

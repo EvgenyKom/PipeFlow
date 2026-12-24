@@ -25,6 +25,11 @@ export function differences(line, result) {
   const old = priorValues(line.summary);
   const next = snapshot(result);
   const changes = [];
+  if (old.modes?.length !== result.modes?.length) changes.push('число режимов');
+  else result.modes?.forEach((mode, index) => {
+    const diff = differences({ ...line, summary: old.modes[index] }, mode);
+    if (!mode.primary && diff.length) changes.push(mode.label + ' — ' + diff.join(', '));
+  });
   if (old.ckti?.regimeId !== next.ckti?.regimeId) changes.push('режим ЦКТИ');
   if (old.ckti?.variantId !== next.ckti?.variantId || old.ckti?.steel !== next.ckti?.steel) changes.push('исполнение');
   if (old.pipeId !== next.pipeId) changes.push('размер');

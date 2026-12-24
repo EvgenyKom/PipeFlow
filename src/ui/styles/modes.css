@@ -1,0 +1,52 @@
+#addMode, #addMode + button { display: inline-flex; margin: 8px 8px 0 0; padding: 4px 9px; font-size: 13px; }
+.multi .advanced { display: none; }
+.mode-editor { margin-top: 12px; }
+.mode-editor > label { display: flex; align-items: center; justify-content: end; gap: 6px; margin-bottom: 4px; }
+.mode-editor > label #modeUnit { width: auto; margin: 0; }
+.panel:has(.mode-editor details[open]) { overflow: visible; }
+.mode-editor th label { font-size: 12px; display: flex; align-items: center; gap: 4px; }
+.mode-editor th #modeUnit { min-height: 28px; height: 28px; }
+.mode-editor td { color: var(--ink); }
+.mode-speed .outside { text-wrap: balance; }
+.sizes .scroll td.mode-column { color: var(--ink) !important; }
+.mode-properties :is(td, th) { color: var(--ink); }
+
+.mode-editor table { table-layout: fixed; width: 100%; }
+.mode-editor :is(td, th), .mode-properties :is(td, th) { padding: 4px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.mode-editor th { position: static; font-size: 12px; }
+.mode-editor th:first-child { width: 76px; }
+.mode-editor th:nth-child(2) { width: 15%; }
+.mode-editor th:nth-child(3) { width: 20%; }
+.mode-editor th:nth-child(6) { width: 15%; }
+.mode-editor th:last-child { width: 44px; }
+.mode-editor :is(input:not([type=radio]),select) { width: 100%; min-width: 0; padding: 6px; font-size: 14px; }
+.mode-editor input[type=radio] { display: block; margin: auto; width: 18px; height: 18px; }
+.mode-editor tr:has(:checked[type=radio]) { background: var(--soft); }
+.mode-editor #modeUnit { width: auto; padding: 2px; font-size: 12px; }
+.mode-editor .tool-menu > div { width: 150px; right: 0; }
+.mode-editor .tool-menu summary { padding: 7px; }
+.mode-speeds { display: grid; gap: 12px; margin-top: 12px; }
+.mode-speed { display: grid; grid-template-columns: minmax(100px,1fr) minmax(160px,1.3fr) 1.5fr; align-items: center; gap: 18px; font-size: 13px; overflow-wrap: anywhere; }
+.mode-speed b { display: block; font-size: 16px; }
+.mode-speed .outside { color: #ffce91; }
+.mode-properties { padding: 8px 18px; overflow: auto; }
+.mode-properties table { width: 100%; font-size: 13px; }
+.mode-properties small { display: block; margin: 4px; }
+.sizes .mode-column { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 1100px) {
+  .mode-editor table, .mode-editor tbody, .mode-properties table, .mode-properties tbody { display: block; }
+  .mode-editor thead, .mode-properties thead { display: none; }
+  .mode-editor tbody tr, .mode-properties tbody tr { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); margin-bottom: 10px; }
+  .mode-editor td, .mode-properties td { display: block; }
+  .mode-editor td::before, .mode-properties td::before { content: attr(data-label); display: block; font-size: 12px; }
+  .mode-editor td:nth-child(2), .mode-editor td:nth-child(3), .mode-properties td:last-child { grid-column: span 2; }
+  .mode-editor td:last-child { grid-area: 1 / 4; justify-self: end; }
+  .mode-editor input[type=radio] { margin: 8px; }
+  .mode-editor #modeUnit { width: 100%; margin-top: 5px; }
+  .mode-speed { grid-template-columns: 1fr 1.3fr; gap: 6px 12px; }
+  .mode-speed > :last-child { grid-column: 1/-1; }
+}
+@media (max-width: 600px) {
+  .mode-editor tbody tr, .mode-properties tbody tr { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .mode-editor td:last-child { grid-area: 1 / 2; }
+}

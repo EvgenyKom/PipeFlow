@@ -1,3 +1,4 @@
+export const modeFields = ['mode', 'temp', 'flow', 'pressure', 'vmin', 'vmax'];
 export const maxFieldLength = 150;
 export const valueFields = [
   'name', 'pipeSystem', 'purpose', 'mode', 'temp', 'pressure', 'unit', 'atm', 'flow', 'vmin', 'vmax', 'catalog',

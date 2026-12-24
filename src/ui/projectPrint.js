@@ -1,6 +1,6 @@
 import { createReport, printSelection } from '../reports/report.js';
 import { priorValues } from '../projects/comparison.js';
-import { prepareRequest } from './form.js';
+import { calculateModes } from './operatingModes.js';
 import { compareSaved } from './library.js';
 import { stoMessage } from '../reports/sto.js';
 
@@ -18,25 +18,26 @@ export async function savedReports(project, scope, adapter, allowOutside = false
   const reports = [];
   const reasons = [];
   for (const line of lines) {
-    const { values, manualPipeId } = line.calculation;
+    const { values } = line.calculation;
     const prefix = 'Трубопровод «' + values.name + '». ';
-    const { request, errors } = prepareRequest(values, line.calculation.manualVariantId ?? manualPipeId);
-    let result = errors ? null : await adapter.calculatePipeline(request);
+    let result = await calculateModes(adapter, line.calculation);
     if (!result?.ok) throw new Error(prefix + 'Проверьте исходные данные перед печатью.');
     const saved = priorValues(line.summary);
-    if (result.ckti && (result.sto.blocked || saved.ckti?.regimeId !== result.ckti.regimeId
+    if (result.ckti && (result.modeBlocked || result.sto.blocked || saved.ckti?.regimeId !== result.ckti.regimeId
         || saved.ckti?.variantId !== (result.selected?.variantId ?? null) || saved.ckti?.steel !== (result.selected?.steel ?? null))) {
       throw new Error(prefix + 'Проверьте режим и исполнение ЦКТИ перед печатью.');
     }
     // Предыдущая отметка в сводке не является разрешением на новую печать.
-    if (result.sto.blocked || result.sto.excludedIds.includes(saved.pipeId)
+    const limited = result.modes?.filter((mode, i) => mode.sto.blocked || mode.sto.excludedIds.includes(saved.pipeId)
+      || (mode.sto.excludedIds.length && saved.modes[i].warnings.includes('STO_OVERRIDE')));
+    if (limited?.length || result.sto.blocked || result.sto.excludedIds.includes(saved.pipeId)
         || (result.sto.excludedIds.length && saved.warnings.includes('STO_OVERRIDE'))) {
       if (allowOutside !== true) {
-        reasons.push(prefix + stoMessage(result.sto));
+        reasons.push(prefix + (limited?.length ? limited.map(m => m.label + ' — ' + stoMessage(m.sto)).join(' ') : stoMessage(result.sto)));
         continue;
       }
-      result = await adapter.calculatePipeline({ ...request, stoCheck: { ...request.stoCheck, allowOutside: true } });
-      if (!result.ok || !result.sto?.override) throw new Error(prefix + 'Не удалось подтвердить подбор.');
+      result = await calculateModes(adapter, line.calculation, true);
+      if (!result.ok || result.modeBlocked || !(result.sto?.override || result.modes?.some(m => m.sto.override))) throw new Error(prefix + 'Не удалось подтвердить подбор.');
     }
     const comparison = compareSaved({ pipelines: [line], activePipeId: line.id, draft: line.calculation }, result);
     if (comparison.missing || saved.pipeId !== (result.selected?.pipeId ?? null)) {

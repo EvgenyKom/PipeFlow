@@ -1,3 +1,4 @@
+import { modeEditor } from './modeEditor.js';
 import example from '../data/exampleProject.json' with { type: 'json' };
 import { isCkti } from '../data/ckti.js';
 import { editTreeName, showTreeMenu } from './treeMenu.js';
@@ -36,6 +37,7 @@ function notice(text, persistent = false) {
 }
 
 export function initProjects({ adapter, form, read, sync, calculate, setProject }) {
+  const editor = modeEditor(form, read, sync, recalculate);
   const initial = { values: read(), manualPipeId: null, atmLocked: true };
   const blank = structuredClone(initial);
   blank.values.name = '';
@@ -157,15 +159,17 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     const draft = project().draft;
     const values = read();
     byId('name').setCustomValidity('');
+    const next = { ...draft, values };
+    editor.write(next);
     // Открытие старого трубопровода не должно создавать правку только из-за единицы на экране.
-    if (draft.values.unit === 'kpa' && values.unit === 'mpa'
+    if (!next.operatingModes && draft.values.unit === 'kpa' && values.unit === 'mpa'
         && values.pressure === displayGauge(draft.values).pressure) {
       values.unit = 'kpa';
       values.pressure = draft.values.pressure;
     }
     const high = isCkti(values.catalog);
     if (draft.values.catalog !== values.catalog && (high || isCkti(draft.values.catalog))) choice = null;
-    const next = { ...draft, values, manualPipeId: high ? null : choice };
+    next.manualPipeId = high ? null : choice;
     if (high && choice) next.manualVariantId = choice;
     else delete next.manualVariantId;
     if (!sameInput(draft, next)) {
@@ -175,7 +179,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
       persist();
     }
     showDraft(null);
-    return calculate(next.values, choice, byId('stoOverride').checked);
+    return calculate(next.values, choice, byId('stoOverride').checked, next);
   }
 
   function complete(response) {
@@ -349,6 +353,7 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     byId('librarySearch').value = '';
     notice('');
     sync();
+    editor.load(draft);
     refresh();
     recalculate();
     if (write) persist(true, touch);
@@ -702,5 +707,5 @@ export function initProjects({ adapter, form, read, sync, calculate, setProject 
     const { name, object } = project();
     return { projectName: name, object, comparison: comparison.messages };
   }
-  return { start, recalculate, choose, complete, reportContext };
+  return { start, purposeChanged: editor.purposeChanged, recalculate, choose, complete, reportContext };
 }

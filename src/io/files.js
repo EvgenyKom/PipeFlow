@@ -41,7 +41,7 @@ export function exportDocument(state, kind, result = null) {
   const project = activeProject(state);
   if (kind === 'calculation') {
     const calculation = { ...project.draft };
-    if (result?.ok && !result.sto?.blocked) calculation.referenceSummary = snapshot(result);
+    if (result?.ok && !result.sto?.blocked && !result.modeBlocked) calculation.referenceSummary = snapshot(result);
     return { application: 'pipeflow-calculation', version: 1, calculation };
   }
   if (kind === 'project') return { application: 'pipeflow-project', version: 1, project };

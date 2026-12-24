@@ -65,7 +65,7 @@ const calculate = createCalculation(localApiAdapter, {
     renderTable(response);
     renderNotices(response);
     byId('status').textContent = '';
-    if (!response.sto?.blocked) {
+    if (!response.sto?.blocked && !response.modeBlocked) {
       projects.complete(response);
       setReport(response, values);
     }
@@ -97,6 +97,7 @@ function update(event) {
     byId('stoOverride').checked = false;
   }
   sync(event.target.id);
+  if (event.target.id === 'purpose') projects.purposeChanged();
   projects.recalculate();
 }
 byId('stoOverride').onchange = () => projects.recalculate();

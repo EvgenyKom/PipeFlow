@@ -80,7 +80,7 @@ test('инструкция и все снимки встроены в HTML, ин
   const html = output[0].source;
   expect(html).toContain('id="guide"');
   expect(html).toContain('id="guideDialog"');
-  expect(html.match(/data:image\/webp;base64,/g)).toHaveLength(11);
+  expect(html.match(/data:image\/webp;base64,/g)).toHaveLength(12);
   expect(html).not.toContain('id="launch"');
   expect(html).not.toContain('Автономный режим');
 });

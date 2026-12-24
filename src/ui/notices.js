@@ -1,3 +1,4 @@
+import { stoMessage } from '../reports/sto.js';
 import { noticeLevel } from '../reports/noticeLevels.js';
 import { describe } from './diagnostics.js';
 
@@ -24,6 +25,20 @@ export function renderNotices(result) {
   const warning = byId('warnings');
   const advice = byId('advice');
   const lines = result ? formNotices(result) : [];
+  for (const mode of result?.modes ?? []) {
+    if (mode.primary) continue;
+    for (const item of mode.warnings) {
+      if (item.code === 'MODE_VELOCITY_OUT_OF_RANGE' || noticeLevel(item.code) === 'info') continue;
+      let text = describe(item);
+      if (item.code === 'CKTI_INVALID_REGIME') {
+        const reasons = { medium: 'среда', pressure: 'давление', temperature: 'температура' };
+        text = 'Не подходит таблица ЦКТИ основного режима. Проверьте параметры — '
+          + mode.ckti.reasons.map(key => reasons[key]).join(', ') + '.';
+      }
+      if (item.code === 'STO_BLOCKED' || item.code === 'STO_OVERRIDE') text = stoMessage(mode.sto);
+      lines.push(mode.label + ' — ' + text);
+    }
+  }
   warning.hidden = !lines.length;
   warning.classList.toggle('blocked', result?.warnings.some(item => noticeLevel(item.code) === 'blocked'
     && !contextual.has(item.code)) ?? false);
@@ -47,6 +62,7 @@ export function renderNotices(result) {
     select.dispatchEvent(new Event('change', { bubbles: true }));
     select.focus();
   };
+  if (result.modes) advice.append('Основной режим · ');
   advice.append('По давлению и температуре доступен подбор по ' + standard + '.', button);
   advice.hidden = false;
 }

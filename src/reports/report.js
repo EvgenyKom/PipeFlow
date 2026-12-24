@@ -1,3 +1,4 @@
+import { modeTitle, modeRow } from '../projects/modes.js';
 import { ckti, cktiRevision } from '../data/ckti.js';
 import { regimeLabel, steelLabel } from './ckti.js';
 import catalog from '../data/catalogs/sto-747-2014.json' with { type: 'json' };
@@ -45,7 +46,7 @@ function pipeRow(row, result) {
 // Числа остаются без экранного округления. Источник строк — выполненный расчёт.
 export function createReport(result, values, context = {}) {
   if (!result?.ok) throw new Error('Для отчёта нужен успешный расчёт.');
-  if (result.sto?.blocked) throw new Error('Подбор приостановлен из-за ограничений СТО.');
+  if (result.sto?.blocked || result.modeBlocked) throw new Error('Подбор приостановлен из-за ограничений СТО.');
   const { state, selected, velocityRange, diameterRange } = result;
   const purpose = velocities.purposes.find(item => item.id === result.purposeId);
   const set = [catalog, ...catalog.tables].find(item => item.id === result.catalogId);
@@ -111,9 +112,33 @@ export function createReport(result, values, context = {}) {
     ['Методика', result.methodVersion], ['Свойства', state.thermoVersion],
     [result.ckti ? 'Каталог ЦКТИ' : 'Каталог СТО 747', result.catalogVersion],
   ];
+  const rows = result.rows.map(row => pipeRow(row, result));
+  const extraColumns = [];
+  if (result.modes) {
+    const main = result.modes.find(mode => mode.primary);
+    identity.push(['Основной режим', main.label]);
+    for (const mode of result.modes) {
+      if (mode.primary) continue;
+      const check = createReport(mode, mode.values);
+      inputs.push(['Проверочный режим', mode.label], ...check.inputs.slice(check.inputs.findIndex(([title]) => title === 'Режим')));
+      properties.push(['Проверочный режим', mode.label], ...check.properties);
+      selection.push(['Проверочный режим', mode.label], ...check.selection.filter(([title]) =>
+        !['Предложение', 'Способ выбора', 'Выбранный размер', 'Внутренний диаметр, мм'].includes(title)));
+      warnings.push(...check.warnings.map(text => mode.label + ' — ' + text));
+      information.push(...check.information.map(text => mode.label + ' — ' + text));
+      extraColumns.push(modeTitle(mode) + ', м/с', mode.label + ' · по скорости');
+      result.rows.forEach((row, i) => {
+        const match = modeRow(mode, row);
+        rows[i].extra ??= [];
+        rows[i].extra.push(match?.velocityMS ?? '—', match ? velocityStatus(match, mode)
+          + (mode.sto.excludedIds.includes(row.pipeId) ? ' · вне условий СТО' : '') : 'Вне условий СТО');
+      });
+    }
+  }
   return {
+    ...(extraColumns.length && { extraColumns }),
     identity, inputs, properties, selection, warnings, information, comparison: context.comparison ?? [],
-    limitations, versions, rows: result.rows.map(row => pipeRow(row, result)),
+    limitations, versions, rows,
   };
 }
 

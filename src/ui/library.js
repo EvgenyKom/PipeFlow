@@ -131,7 +131,7 @@ function lineEntry(project, line, open, remove, duplicate, manageLine) {
   ].join(' · ');
   const warnings = document.createElement('span');
   warnings.className = 'caution';
-  const important = saved.warnings.filter(code => needsReview(noticeLevel(code)));
+  const important = (saved.modes?.flatMap(mode => mode.warnings) ?? saved.warnings).filter(code => needsReview(noticeLevel(code)));
   warnings.title = important.map(code => describe({ code })).join(' ');
   warnings.textContent = important.length ? 'Проверить · ' + important.length : '';
   const title = document.createElement('span');
@@ -139,6 +139,7 @@ function lineEntry(project, line, open, remove, duplicate, manageLine) {
   const dimension = document.createElement(saved.pipeId ? 'strong' : 'span');
   dimension.textContent = size(saved.pipeId);
   title.append(dimension);
+  if (saved.modes) title.append(' · ' + saved.modes.length + ' режима');
   const detail = document.createElement('span');
   detail.textContent = variantSummary(saved) + velocityLabel(saved);
   detail.className = info.className = 'line-detail';

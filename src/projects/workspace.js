@@ -41,8 +41,16 @@ export function activeLine(project) {
   return project.pipelines.find(line => line.id === project.activePipeId);
 }
 
+function sameModes(a, b) {
+  return a.primaryIndex === b.primaryIndex && a.operatingModes?.length === b.operatingModes?.length
+    && (!a.operatingModes || a.operatingModes.every((mode, i) =>
+      Object.keys(mode).every(key => key === 'pressure'
+        ? samePressure({ ...mode, unit: a.values.unit }, { ...b.operatingModes[i], unit: b.values.unit })
+        : mode[key] === b.operatingModes[i][key])));
+}
+
 export function sameInput(a, b) {
-  return a.manualPipeId === b.manualPipeId && a.manualVariantId === b.manualVariantId && a.atmLocked === b.atmLocked
+  return sameModes(a, b) && a.manualPipeId === b.manualPipeId && a.manualVariantId === b.manualVariantId && a.atmLocked === b.atmLocked
     && Object.keys(a.values).every(key => a.values[key] === b.values[key]);
 }
 
@@ -62,7 +70,7 @@ function samePressure(a, b) {
 }
 
 export function sameCalculation(a, b) {
-  return a.manualPipeId === b.manualPipeId && a.manualVariantId === b.manualVariantId && samePressure(a.values, b.values) && Object.keys(a.values)
+  return sameModes(a, b) && a.manualPipeId === b.manualPipeId && a.manualVariantId === b.manualVariantId && samePressure(a.values, b.values) && Object.keys(a.values)
     .every(key => ['name', 'pipeSystem', 'pressure', 'unit'].includes(key) || a.values[key] === b.values[key]);
 }
 
@@ -91,6 +99,7 @@ export function dirtyDraft(project, initial, blank) {
 export function snapshot(result) {
   const { state, selected } = result;
   return {
+    ...(result.modes && { modes: result.modes.map(snapshot) }),
     temperatureC: kelvinToCelsius(state.temperatureK),
     pressureAbsPa: state.pressureAbsPa,
     flowTH: kgPerSecondToTonnesPerHour(result.massFlowKgS),
@@ -109,7 +118,7 @@ export function snapshot(result) {
 }
 
 export function saveLine(project, result) {
-  if (result?.sto?.blocked) throw new Error('Подбор приостановлен из-за ограничений СТО.');
+  if (result?.sto?.blocked || result?.modeBlocked) throw new Error('Подбор приостановлен из-за ограничений СТО.');
   if (!result?.ok || !project.draft.values.name.trim()) {
     throw new Error('Укажите название трубопровода и исправьте ошибки расчёта.');
   }

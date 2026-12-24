@@ -1,3 +1,4 @@
+import { modeTitle, modeRow } from '../projects/modes.js';
 import { ckti } from '../data/ckti.js';
 import { steelLabel } from '../reports/ckti.js';
 import { metersToMillimeters } from '../units/length.js';
@@ -42,6 +43,15 @@ export function renderTable(result) {
   foot.textContent = '';
   if (!result) return;
 
+  const head = body.closest('table').tHead.rows[0];
+  head.querySelectorAll('.mode-column').forEach(cell => cell.remove());
+  head.cells[2].hidden = head.cells[3].hidden = Boolean(result.modes);
+  for (const mode of result.modes ?? []) {
+    const cell = document.createElement('th');
+    cell.className = 'mode-column';
+    cell.textContent = modeTitle(mode) + ', м/с';
+    head.lastElementChild.before(cell);
+  }
   let filter = document.querySelector('input[name=show]:checked').id;
   if (filter === 'onlyPass' && document.querySelector('#withNearest').checked) filter = 'withNearest';
   const rows = visibleRows(result, filter, document.querySelector('#diameterFilter').value, document.querySelector('#steelFilter').value);
@@ -50,6 +60,7 @@ export function renderTable(result) {
   document.querySelector('#totalCount').textContent = result.rows.length;
   const hidden = result.selected && !rows.some(row => key(row) === key(result.selected));
   const notes = [];
+  if (result.modes && ['onlyPass', 'withNearest'].includes(filter)) notes.push('Подходящие размеры определены по основному режиму.');
   if (hidden) notes.push('Выбранная труба скрыта фильтром.');
   if (filter === 'withNearest' && rows.some(row => !row.velocityAccepted)) {
     notes.push('Ближайшие размеры определены по внутреннему диаметру.');
@@ -58,7 +69,7 @@ export function renderTable(result) {
   foot.hidden = !notes.length;
   if (!rows.length) {
     const cell = body.insertRow().insertCell();
-    cell.colSpan = 5;
+    cell.colSpan = 3 + (result.modes?.length ?? 2);
     cell.textContent = result.sto?.blocked && !result.rows.length
       ? (result.ckti ? 'Нет выбранного режима ЦКТИ.' : 'Подбор приостановлен из-за ограничений СТО.') : 'Нет типоразмеров по заданным фильтрам.';
   }
@@ -73,6 +84,7 @@ export function renderTable(result) {
       number(row.velocityMS, 3), rowStatus(row, result)];
     const labels = ['Наружный × стенка, мм', 'Внутренний, мм', 'Скорость, м/с', 'Результат'];
     for (const [index, value] of values.entries()) {
+      if (result.modes && index >= 2) continue;
       const cell = tr.insertCell();
       cell.dataset.label = labels[index];
       cell.textContent = value;
@@ -80,6 +92,14 @@ export function renderTable(result) {
         cell.title = 'В диапазоне скоростей';
         cell.setAttribute('aria-label', cell.title);
       }
+    }
+    for (const mode of result.modes ?? []) {
+      const cell = tr.insertCell();
+      cell.className = 'mode-column';
+      cell.dataset.label = modeTitle(mode) + ', м/с';
+      const match = modeRow(mode, row);
+      cell.textContent = match ? number(match.velocityMS, 3) + ' ' + rowStatus(match, mode)
+        + (mode.sto.excludedIds.includes(row.pipeId) ? ' · вне условий СТО' : '') : 'Вне условий СТО';
     }
     const button = document.createElement('button');
     button.type = 'button';
